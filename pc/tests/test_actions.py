@@ -9,7 +9,7 @@ class Fakes:
         accept: int | None = None,
         shell_ok: bool = True,
         player: bool | None = None,
-        admin: bool = False,
+        admin: bool | None = False,  # None: it cannot be told
         gaming: bool = False,
     ) -> None:
         self.player, self.admin, self.gaming = player, admin, gaming
@@ -41,7 +41,7 @@ class Fakes:
             self.screens_off,
             self.control,
             lambda: self.gaming,
-            lambda: not self.admin,
+            lambda: None if self.admin is None else not self.admin,
         )
 
     def control(self, key: str) -> bool | None:
@@ -133,3 +133,11 @@ def test_input_structure_matches_windows() -> None:
     assert ctypes.sizeof(actions.Input) == (40 if ctypes.sizeof(ctypes.c_void_p) == 8 else 28)
     built = actions.build_inputs([(0x5B, False), (0x53, True)])
     assert [(i.type, i.u.ki.wVk, i.u.ki.dwFlags) for i in built] == [(1, 0x5B, 1), (1, 0x53, 2)]
+
+
+def test_a_window_that_could_be_a_game_gets_the_shortcut_but_not_the_other_keys() -> None:
+    fakes = Fakes(admin=None)
+    fakes.hotkey = (0x5B, 0x44)
+    assert fakes.actions().perform("hotkey") and fakes.sent
+    fakes.sent.clear()
+    assert fakes.actions().perform("task") and not fakes.sent

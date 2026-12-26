@@ -10,13 +10,14 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
-from game_ready import Proc, snapshot
+from game_ready import Proc, game_at, image_path, snapshot
 
 log = logging.getLogger("kekcd.players")
 
 _PLAYING = 4  # as Windows counts them
 _QUIET_AFTER = 5.0  # seconds without sound; between two songs it is quiet too
 _ACTIVE = 1
+_DONE = 1  # an asked for change that was made
 _FRESH = 0.7  # seconds an answer serves everyone who asks
 # Players that Windows does not name after their file.
 _MUSIC = {"tidal", "spotify", "itunes", "applemusic", "deezer", "foobar2000", "musicbee", "winamp"}
@@ -33,6 +34,8 @@ _FILES = {
     "zunemusic": "microsoft.media.player",
     "applemusicwin": "applemusic",
 }
+_LIST_FRESH = 10.0  # seconds that a list of what runs is used
+_PAUSED_WITHIN = 0.3  # seconds for all the pauses together: the board waits for the answer
 
 
 @dataclass(frozen=True)
@@ -42,6 +45,14 @@ class Heard:
     pid: int
     names: frozenset[str]  # its file and those of the programs that started it
     active: bool
+
+
+class HeardInPart(Exception):
+    """Some device or channel could not be read."""
+
+    def __init__(self, found: list[Heard]) -> None:
+        super().__init__("some sound channels could not be read")
+        self.found = found
 
 
 @dataclass(frozen=True)
@@ -68,17 +79,37 @@ def label_of(player: str) -> str:
     return _NAMES.get(last.lower(), last[:1].upper() + last[1:])
 
 
-def family(pid: int, all_of_them: dict[int, Proc]) -> frozenset[str]:
-    """The files of a program and of those that started it. From the list of what runs, so that
-    a game with sound is not touched either."""
-    names, one = set(), all_of_them.get(pid)
+def family(pid: int, running: dict[int, Proc]) -> frozenset[str]:
+    """The files of a program and of those that started it. From the list of what runs: to
+    open a program for this would also open a game that makes a sound."""
+    names, one = set(), running.get(pid)
     for _ in range(4):
         if not one:
             break
         names.add(one.name.lower().removesuffix(".exe"))
-        above = all_of_them.get(one.ppid)
+        above = running.get(one.ppid)
         one = above if above and above.created <= one.created else None  # its number is used again
     return frozenset(names)
+
+
+class _Running:
+    """The list of what runs. It takes 20 ms, so it is only read again for a new channel, and now
+    and then in case a number is used again."""
+
+    def __init__(self) -> None:
+        self._read_at = float("-inf")
+        self._asked: set[int] = set()
+        self._list: dict[int, Proc] = {}
+
+    def of(self, pids: set[int]) -> dict[int, Proc]:
+        now = time.monotonic()
+        if now - self._read_at > _LIST_FRESH or not pids <= self._asked:
+            self._list = {proc.pid: proc for proc in snapshot()}
+            self._read_at, self._asked = now, set(pids)
+        return self._list
+
+
+_running = _Running()
 
 
 def heard() -> list[Heard]:
@@ -86,22 +117,32 @@ def heard() -> list[Heard]:
     from comtypes import CLSCTX_ALL
     from pycaw.pycaw import AudioUtilities, IAudioSessionControl2, IAudioSessionManager2
 
-    running = {proc.pid: proc for proc in snapshot()}
-    found, failed = [], None
+    channels: list[tuple[int, bool]] = []
+    failed = None
     devices = AudioUtilities.GetDeviceEnumerator().EnumAudioEndpoints(0, 1)
     for i in range(devices.GetCount()):
         try:
             manager = devices.Item(i).Activate(IAudioSessionManager2._iid_, CLSCTX_ALL, None)
             every = manager.QueryInterface(IAudioSessionManager2).GetSessionEnumerator()
-            for k in range(every.GetCount()):
-                control = every.GetSession(k).QueryInterface(IAudioSessionControl2)
-                pid = control.GetProcessId()
-                if pid:
-                    found.append(Heard(pid, family(pid, running), control.GetState() == _ACTIVE))
+            count = every.GetCount()
         except Exception as error:  # one that is just unplugged must not hide the others
             failed = error
-    if failed and not found:
+            continue
+        for k in range(count):
+            try:
+                control = every.GetSession(k).QueryInterface(IAudioSessionControl2)
+                pid = control.GetProcessId()
+                # A game that a browser started is not that browser's sound.
+                if pid and not game_at(image_path(pid)):
+                    channels.append((pid, control.GetState() == _ACTIVE))
+            except Exception as error:
+                failed = error
+    if failed and not channels:
         raise failed
+    running = _running.of({pid for pid, _ in channels})
+    found = [Heard(pid, family(pid, running), active) for pid, active in channels]
+    if failed:
+        raise HeardInPart(found) from failed
     return found
 
 
@@ -213,12 +254,22 @@ class Chooser:
         with self._lock:
             self._last, self._heard_at = name, self._clock()
             self._chosen_at = float("-inf")
+        pauses = []
         for session in self._manager().get_sessions():
             if str(session.source_app_user_model_id) != name and _says_playing(session):
                 try:
-                    session.try_pause_async()  # not waited for: one may hang
+                    pauses.append(session.try_pause_async())
                 except Exception:  # it goes on beside the music, which is no reason to stop that
                     log.warning("a player could not be paused")
+        # Only once they are all asked, and not for long: one that hangs holds up nothing.
+        until = time.monotonic() + _PAUSED_WITHIN
+        for pause in pauses:
+            try:
+                paused = int(pause.wait(max(0.0, until - time.monotonic()))) == _DONE
+            except Exception:
+                paused = False
+            if not paused:
+                log.warning("a player did not say whether it paused")
         return True
 
     def _is_heard(self, name: str, session: Any) -> bool:
@@ -229,9 +280,15 @@ class Chooser:
         """The process that each of these players is heard from."""
         if not says:
             return {}
+        in_part = False
         try:
             channels = list(self._listen())
             self._deaf = False
+        except HeardInPart as error:
+            if not self._deaf:
+                log.warning("some sound channels not read: %s", type(error.__cause__).__name__)
+            self._deaf = in_part = True
+            channels = error.found
         except Exception as error:
             if not self._deaf:  # once, not every second
                 log.warning("sound channels not read: %s", type(error).__name__)
@@ -240,9 +297,12 @@ class Chooser:
             return {}
         found: dict[str, int] = {}
         for name in says:
+            if in_part:  # not found may be not looked at, which is not quiet
+                self._known.discard(name)
             for channel in channels:
                 if channel.names & names_of(name):
-                    self._known.add(name)
+                    if channel.active or not in_part:
+                        self._known.add(name)
                     if channel.active:
                         found.setdefault(name, channel.pid)
         return found

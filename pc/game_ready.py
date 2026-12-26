@@ -82,6 +82,7 @@ _GAME_FILES = {
     "league of legends.exe": "League of Legends",
     "valorant-win64-shipping.exe": "Valorant",
     "minecraft.windows.exe": "Minecraft",
+    "robloxplayerbeta.exe": "Roblox",
 }
 _GAME_NAMES = {
     "marvelrivals": "Marvel Rivals",
@@ -96,7 +97,7 @@ _GAME_NAMES = {
 class Proc:
     pid: int
     ppid: int
-    created: float
+    created: float  # seconds since 1601
     name: str
     cpu: float  # seconds of processor time so far
     memory: float = 0.0  # GB of its own
@@ -713,7 +714,7 @@ class GameReady:
         """Also when Windows does not say what it is, so that a game is never opened to find out."""
         pid = self._front()
         path = self._image(pid)
-        return not path or any(key[0] == pid for key in list(self._games)) or bool(_game_at(path))
+        return not path or any(key[0] == pid for key in list(self._games)) or bool(game_at(path))
 
     def _game(self, proc: Proc, use: float, front: int) -> str:
         """The game's name if this is one: by its file, or by drawing hard while in front."""
@@ -721,7 +722,7 @@ class GameReady:
         if key in self._games:
             return self._games[key]
         name = proc.name.lower()
-        found = _game_at(self._known.get(key, ("", []))[0] or proc.name)
+        found = game_at(self._known.get(key, ("", []))[0] or proc.name)
         if not found and proc.pid == front and use >= 25 and not _NOT_GAMES.fullmatch(name):
             found = "Minecraft" if name.startswith("java") else _tidy(proc.name)
         if found:
@@ -844,7 +845,7 @@ class GameReady:
                 self._note("game", played.name, played.mean(), minutes)
 
 
-def _game_at(path: str) -> str:
+def game_at(path: str) -> str:
     """The name of the game that this file is, or nothing."""
     path = path.lower()
     name = path.rpartition("\\")[2]
@@ -857,6 +858,13 @@ def _game_at(path: str) -> str:
         return "Call of Duty"
     java = name.startswith("java") and any(part in path for part in _MINECRAFT)
     return "Minecraft" if java else ""
+
+
+def surely_no_game(path: str) -> bool:
+    """A part of Windows or a program known by name. Nothing else may be opened to ask it."""
+    path = path.lower()
+    windows = os.environ.get("SYSTEMROOT", r"C:\Windows").lower() + "\\"
+    return path.startswith(windows) or bool(_NOT_GAMES.fullmatch(path.rpartition("\\")[2]))
 
 
 def _tidy(name: str) -> str:

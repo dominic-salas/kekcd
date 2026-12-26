@@ -2,10 +2,12 @@ from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from typing import Any
 
+import psutil
 import pytest
 
+import players
 from game_ready import Proc
-from players import Chooser, Heard, family, label_of, names_of
+from players import Chooser, Heard, HeardInPart, family, label_of, names_of
 
 TIDAL, ASSISTANT, CHROME = "com.squirrel.TIDAL.TIDAL", "Assistant_1a2b3c4d5e6f7!Assistant", "Chrome"
 FIREFOX, APPLE = "308046B0AF4A39CB", "AppleInc.AppleMusicWin_1a2b3c4d5e6f7!App"
@@ -22,7 +24,7 @@ class Session:
     def _turn(self, status: int) -> Any:
         if self.takes:
             self.status = status
-        return SimpleNamespace(get=lambda: self.takes)
+        return SimpleNamespace(get=lambda: self.takes, wait=lambda seconds: 1)
 
     def try_play_async(self) -> Any:
         return self._turn(4)
@@ -80,7 +82,7 @@ def test_one_that_went_quiet_no_longer_plays_and_does_not_come_back() -> None:
     desk = Desk(Session(ASSISTANT), Session(TIDAL))
     desk.sounds = {"assistant": False, "tidal": True}
     desk.name()
-    desk.sessions[1].status = 5  # paused, and the assistant still says it plays
+    desk.sessions[1].status = 5  # paused, and Assistant still says it plays
     desk.sounds["tidal"] = False
     assert [desk.name(3) for _ in range(3)][-1] == (TIDAL, False)  # Play goes back to it
     del desk.sounds["assistant"]  # its channel closes some time later
@@ -159,41 +161,18 @@ def test_nothing_is_paused_when_the_other_one_does_not_play() -> None:
 
 
 def test_what_a_player_is_called() -> None:
-    assert [
-        label_of(n) for n in (TIDAL, CHROME, ASSISTANT, "msedge.exe", FIREFOX, APPLE, ZUNE)
-    ] == [
+    assert [label_of(n) for n in (TIDAL, CHROME, ASSISTANT, "msedge.exe")] == [
         "TIDAL",
         "Chrome",
         "Assistant",
         "Edge",
+    ]
+    assert [label_of(n) for n in (FIREFOX, APPLE, ZUNE)] == [
         "Firefox",
         "Apple Music",
         "Media Player",
     ]
     assert "applemusic" in names_of(APPLE)
-
-
-def test_a_music_player_that_never_played_does_not_take_the_place_of_what_did() -> None:
-    chrome, tidal, spotify = Session(CHROME), Session(TIDAL, 5), Session("Spotify.exe", 5)
-    desk = Desk(chrome, tidal, spotify)
-    desk.sounds = {"chrome": True}
-    desk.name()
-    chrome.status, tidal.status = 5, 4
-    desk.sounds = {"tidal": True}
-    assert desk.name() == (TIDAL, True)
-    assert desk.chooser.choose().other is chrome
-
-
-def test_a_player_that_does_not_answer_the_pause_holds_up_nothing() -> None:
-    class Hangs(Session):
-        def try_pause_async(self) -> Any:
-            return SimpleNamespace(get=lambda: pytest.fail("waited for"))
-
-    chrome, tidal = Hangs(CHROME), Session(TIDAL, 5)
-    desk = Desk(chrome, tidal)
-    desk.sounds = {"chrome": True}
-    desk.name()
-    assert desk.chooser.go_back() and tidal.status == 4
 
 
 class RefusesPlay(Session):
@@ -237,13 +216,136 @@ def test_the_music_is_still_offered_after_hours_and_after_a_restart() -> None:
     assert desk.chooser.choose().other is again
 
 
-def test_a_program_goes_by_its_own_name_and_those_that_started_it() -> None:
+def test_a_music_player_that_never_played_does_not_take_the_place_of_what_did() -> None:
+    chrome, tidal, spotify = Session(CHROME), Session(TIDAL, 5), Session("Spotify.exe", 5)
+    desk = Desk(chrome, tidal, spotify)
+    desk.sounds = {"chrome": True}
+    desk.name()
+    chrome.status, tidal.status = 5, 4
+    desk.sounds = {"tidal": True}
+    assert desk.name() == (TIDAL, True)
+    assert desk.chooser.choose().other is chrome
+
+
+def test_a_player_that_hangs_on_the_pause_does_not_keep_the_others_playing() -> None:
+    waited = []
+
+    class Hangs(Session):
+        def try_pause_async(self) -> Any:
+            return SimpleNamespace(get=lambda: pytest.fail("no limit"), wait=waited.append)
+
+    hangs, assistant, tidal = Hangs(CHROME), Session(ASSISTANT), Session(TIDAL, 5)
+    desk = Desk(hangs, assistant, tidal)
+    desk.sounds = {"chrome": True, "assistant": True}
+    desk.name()
+    assert desk.chooser.go_back()
+    assert (tidal.status, assistant.status) == (4, 5)
+    assert waited and waited[0] <= players._PAUSED_WITHIN
+
+
+def test_a_player_whose_device_cannot_be_read_does_not_count_as_quiet() -> None:
+    desk = Desk(Session(TIDAL), Session(CHROME))
+    desk.sounds = {"tidal": True, "chrome": False}
+    assert desk.name() == (TIDAL, True)
+    others = [Heard(1, frozenset({"tidal"}), False), Heard(2, frozenset({"chrome"}), False)]
+
+    def listen() -> list[Heard]:
+        raise HeardInPart(others)
+
+    desk.chooser._listen = listen
+    assert [desk.name(5) for _ in range(3)][-1] == (TIDAL, True)
+    others.clear()
+    assert [desk.name(5) for _ in range(3)][-1] == (TIDAL, True)
+
+
+def test_a_family_ends_where_a_number_is_used_again() -> None:
     running = {
-        1: Proc(1, 0, 10, "explorer.exe", 0),
-        2: Proc(2, 1, 20, "TIDAL.exe", 0),
-        3: Proc(3, 2, 30, "Player.exe", 0),
-        4: Proc(4, 3, 5, "old.exe", 0),  # older than 3, so 3 did not start it
+        1: Proc(1, 0, 90.0, "explorer.exe", 0),  # younger than what it seems to have started
+        2: Proc(2, 1, 10.0, "TIDAL.exe", 0),
+        3: Proc(3, 2, 20.0, "TIDALPlayer.exe", 0),
     }
-    assert family(3, running) == {"player", "tidal", "explorer"}
-    assert family(4, running) == {"old"}
+    assert family(3, running) == {"tidal", "tidalplayer"}
     assert family(9, running) == frozenset()
+
+
+class Speakers:
+    """Windows' sound devices: each a list of (process, state), or None if it fails."""
+
+    def __init__(self, *devices: list[Any] | None) -> None:
+        self.devices = devices
+
+    def GetDeviceEnumerator(self) -> Any:
+        return SimpleNamespace(EnumAudioEndpoints=lambda flow, mask: self)
+
+    def GetCount(self) -> int:
+        return len(self.devices)
+
+    def Item(self, i: int) -> Any:
+        def activate(*_: Any) -> Any:
+            channels = self.devices[i]
+            if channels is None:
+                raise OSError("unplugged")
+            every = SimpleNamespace(GetCount=lambda: len(channels), GetSession=session)
+            return SimpleNamespace(
+                QueryInterface=lambda _: SimpleNamespace(GetSessionEnumerator=lambda: every)
+            )
+
+        def session(k: int) -> Any:
+            one = (self.devices[i] or [])[k]
+            if one is None:
+                raise OSError("just closed")
+            control = SimpleNamespace(GetProcessId=lambda: one[0], GetState=lambda: one[1])
+            return SimpleNamespace(QueryInterface=lambda _: control)
+
+        return SimpleNamespace(Activate=activate)
+
+
+@pytest.fixture
+def sound(monkeypatch: pytest.MonkeyPatch) -> Any:
+    def opened(*_: Any, **__: Any) -> None:
+        pytest.fail("a program was opened")
+
+    monkeypatch.setattr(psutil, "Process", opened)
+    monkeypatch.setattr(psutil, "process_iter", opened)
+    running = [
+        Proc(5, 0, 1.0, "chrome.exe", 0),
+        Proc(6, 5, 2.0, "RobloxPlayerBeta.exe", 0),
+        Proc(7, 0, 1.0, "TIDAL.exe", 0),
+    ]
+    monkeypatch.setattr(players, "snapshot", lambda: running)
+    monkeypatch.setattr(players, "_running", players._Running())
+    monkeypatch.setattr(players, "image_path", lambda pid: {p.pid: p.name for p in running}[pid])
+
+    def set_up(*devices: list[Any] | None) -> None:
+        monkeypatch.setattr("pycaw.pycaw.AudioUtilities", Speakers(*devices))
+
+    return set_up
+
+
+def test_a_failing_device_or_channel_hides_no_other(sound: Any) -> None:
+    sound(None, [None, (7, 1)], [(5, 0)])
+    with pytest.raises(HeardInPart) as part:
+        players.heard()
+    assert [(h.pid, h.active) for h in part.value.found] == [(7, True), (5, False)]
+    sound(None)
+    with pytest.raises(OSError):
+        players.heard()
+
+
+def test_the_list_of_what_runs_is_read_again_only_for_a_new_channel(
+    sound: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    reads = []
+    listed = players.snapshot
+    monkeypatch.setattr(players, "snapshot", lambda: reads.append(1) or listed())
+    sound([(5, 1)])
+    for _ in range(3):
+        players.heard()
+    assert len(reads) == 1
+    sound([(5, 1), (7, 1)])
+    assert players.heard()[1].names == {"tidal"} and len(reads) == 2
+
+
+def test_a_game_started_by_a_browser_is_not_the_browsers_sound(sound: Any) -> None:
+    sound([(6, 1), (5, 0)])
+    assert [h.pid for h in players.heard()] == [5]

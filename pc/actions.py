@@ -92,7 +92,7 @@ class Actions:
         screens_off: Callable[[], bool] = _screens_off,
         control: Callable[[str], bool | None] = media.control,
         gaming: Callable[[], bool] = lambda: False,
-        takes: Callable[[], bool] = lambda: takes_keys(window_in_front()),
+        takes: Callable[[], bool | None] = lambda: takes_keys(window_in_front()),
         go_back: Callable[[], bool] = media.go_back,
     ) -> None:
         self._hotkey = hotkey
@@ -124,13 +124,16 @@ class Actions:
             case "screens":
                 return self._screens_off()
             case "hotkey":  # config.toml may leave it empty
-                return bool(self._hotkey) and self._keys_arrive() and self._chord(*self._hotkey)
+                # There is no other way to do this one, so where it cannot be told it is tried.
+                arrives = self._gaming() or self._takes() is not False
+                return bool(self._hotkey) and arrives and self._chord(*self._hotkey)
         return False
 
     def _keys_arrive(self) -> bool:
         """False with an administrator's window in front, such as Task Manager: Windows then
-        drops the keys and does not say so. A game is never asked what it is."""
-        return self._gaming() or self._takes()
+        drops the keys and does not say so. A game is never asked what it is, and a program
+        that could be one counts as an administrator's."""
+        return self._gaming() or bool(self._takes())
 
     def _media(self, key: str, code: int) -> bool:
         took = self._control(key)

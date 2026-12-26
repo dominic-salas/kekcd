@@ -92,7 +92,7 @@ The display is always on, and anyone who walks past your desk can read it. That 
 
 ## Games with strict anti-cheat
 
-The PC program installs no driver, opens no game and never changes one, and acts only when you tap a button. To know whether a game is running, it reads Windows' own list of running programs with their file names, how much each uses, and which window is in front. If that is not a game, a tap on a button that presses keys also asks Windows whether it belongs to an administrator, since such a window drops the keys. Without Afterburner it leaves CPU temperature blank instead of reaching for a driver.
+The PC program installs no driver, opens no game and never changes one, and acts only when you tap a button. To know whether a game is running, it reads Windows' own list of running programs with their file names, how much each uses, and which window is in front. If that is a part of Windows or a program it knows by name, a tap on a button that presses keys also asks whether it belongs to an administrator, since such a window drops the keys. Any other program could be a game, so it is not asked. Without Afterburner it leaves CPU temperature blank instead of reaching for a driver.
 
 MSI Afterburner is a separate program with a driver of its own. Old versions of that driver have a [known security hole](https://nvd.nist.gov/vuln/detail/CVE-2019-16098), and some players report that anti-cheat complained about Afterburner. No official word was found from Vanguard (Valorant, League of Legends) or Ricochet (Call of Duty) either way. If you play those and don't use Afterburner already, leave it out; everything else works without it.
 

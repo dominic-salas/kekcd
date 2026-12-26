@@ -7,6 +7,7 @@ Update both sides: `.\kekcd setup`, `.\kekcd flash`, then `.\kekcd restart`. Fro
 - The song line and the music keys follow the player you can hear. Before, a video or a chat window that had gone quiet could keep them.
 - When another player was on before, or a music app is still open behind a video, a key beside the song goes back to it: "Back to TIDAL", for example. It plays that one and then pauses the rest.
 - The AI page shows up to fifteen AIs at once while none needs you, two to a row and three when there are more than six. What needs you is on top, with its Clear key.
+- No program that could be a game is opened any more. A tap on a button that presses keys used to ask any window that was not a known game whether it belongs to an administrator. Now only Windows' own programs and well-known ones are asked.
 - Letters with accents show as plain letters instead of question marks.
 - The project was called Desk deck and is now kekcd. Update as before: your folder, settings and sign-in choice stay as they are, and `.\deck` still works beside `.\kekcd`.
 - `.\kekcd report` and `.\kekcd idea` open a form on GitHub for a bug or a request. The first fills in your kekcd and Windows versions, and shows them before the page opens.

@@ -527,3 +527,15 @@ def test_only_python_is_opened(monkeypatch):
     monkeypatch.setattr(game_ready.psutil, "Process", opened.append)
     assert game_ready.process_details(5, "VALORANT-Win64-Shipping.exe") == ("D:\\x\\game.exe", [])
     assert not opened
+
+
+def test_only_windows_itself_and_known_programs_are_surely_no_game(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("SYSTEMROOT", "C:\\WINDOWS")
+    for path in ("C:\\Windows\\System32\\Taskmgr.exe", "C:\\Program Files\\x\\chrome.exe"):
+        assert game_ready.surely_no_game(path)
+    for path in ("", "D:\\New Game\\new.exe", "C:\\WindowsApps\\x.exe"):
+        assert not game_ready.surely_no_game(path)
+    assert game_ready.game_at("C:\\x\\Roblox\\Versions\\1\\RobloxPlayerBeta.exe") == "Roblox"
+    assert not game_ready.game_at("C:\\x\\Roblox\\Versions\\1\\RobloxStudioBeta.exe")

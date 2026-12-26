@@ -8,7 +8,7 @@ A 2.8" ESP32 touch display on a desk, driven over USB by a small program on a Wi
 2. The AI input and the server watcher listen on 127.0.0.1 only. The input refuses web pages; the watcher lets through only what the server behind it allows. Keep all of that.
 3. No secrets in the code. Personal settings go in `config.toml`, which git ignores; a new setting also goes in `config.example.toml` and `pc/config.py`.
 4. **Interrupt only when something is certain and needs the person.** An alert comes from an AI that reported `needs_you`, never from a guess about its text. Ready output shows in its row and nowhere else. A stop or a full disk gets a short banner. Every flag can be cleared with a tap, and only something new brings it back; an AI that still waits keeps a quiet "Waiting" row.
-5. **Stay harmless to anti-cheat.** No drivers, no hooks, no overlay, and no handle opened on a game: `game_ready.py` lists programs in one call and looks closer only at Python, and `foreground.py` never asks about a game. Send keys only on a tap.
+5. **Stay harmless to anti-cheat.** No drivers, no hooks, no overlay, and no handle opened on a game: `game_ready.py` lists programs in one call and looks closer only at Python, and `foreground.py` asks only about Windows' own programs and those known by name. `psutil.Process(pid)` opens a program as soon as it is made, and `process_iter()` opens them all, so use `game_ready.snapshot()` and `image_path()`. Send keys only on a tap.
 6. The two programs meet only in the protocol. Change `PROTOCOL.md`, `pc/` and `firmware/` together, then flash the board and restart the PC program.
 
 ## The old name
