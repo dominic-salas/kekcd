@@ -6,7 +6,7 @@ A small touch display for your desk that shows what your AIs and your PC are doi
 
 - **AI:** one flag for each AI you connect: working, output ready, may need you, needs you or stopped, and "Not sure" when one at work has gone silent. Ollama, LM Studio and other LLM servers work without changing your programs, only their port. It never shows what an AI says.
 - **Home:** the clock, your AIs, the PC and eight buttons on one page: your own shortcut, mute, deafen, monitors off, the music keys and Task Manager.
-- **Buttons:** mute the mic, mute mic and sound together, the song that is on with previous, play or pause and next, Task Manager, a screen capture, monitors off, and a volume slider.
+- **Buttons:** mute the mic, mute mic and sound together, the song that is on with previous, play or pause and next, a key back to the player that was on before, Task Manager, a screen capture, monitors off, and a volume slider.
 - **PC:** CPU, temperature, memory and GPU, with five minutes of history.
 - **More:** graphics memory and temperature, loaded Ollama models, free disk space, and how long the PC has been on. A tap on a drive opens it.
 - **The block at the bottom right:** green when a game would run well, yellow when a render, a local model or anything else takes too much. Tap it to see what does, and to say "It ran fine" or "It lagged" after a game, so that it learns what your PC can take.

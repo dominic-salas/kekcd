@@ -821,7 +821,7 @@ def test_info_is_sent_on_change_and_cleaned(rig: Rig) -> None:
     rig.info.change(*(("L\u00e9" + "l" * 30, "v" * 30, n % 2, "disk") for n in range(14)))
     (message,) = rig.step()
     assert len(message["s"]) == 12  # type: ignore[arg-type]
-    assert message["s"][1] == ["L?" + "l" * 16, "v" * 20, 1, "disk"]  # type: ignore[index]
+    assert message["s"][1] == ["Le" + "l" * 16, "v" * 20, 1, "disk"]  # type: ignore[index]
     rig.info.on_change()  # type: ignore[misc]
     assert rig.step() == []
     rig.tell({"t": "hello", "v": 1})
@@ -1299,6 +1299,8 @@ def test_the_board_knows_whether_something_plays(rig: Rig) -> None:
     assert rig.board.received("media") == [paused]
     rig.events.put(app.Playing())
     assert rig.step() == [{"t": "media", "on": False}]
+    rig.events.put(app.Playing(True, other="TIDAL"))
+    assert rig.step() == [{"t": "media", "on": True, "other": "TIDAL"}]
 
 
 def test_a_tap_opens_only_a_row_that_the_pc_offered(rig: Rig) -> None:

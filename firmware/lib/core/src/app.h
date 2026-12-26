@@ -56,17 +56,25 @@ constexpr Rect homeRect(int i) {
 }
 // Nothing to press is smaller than 40 pixels: fingers land up to 19 from a key's middle.
 // Up and down, since a finger that goes sideways turns the page.
-constexpr Rect kVolume{8, 48, 44, 146};
+constexpr Rect kVolume{8, 46, 44, 148};
 // The keys of the Buttons page: the two mutes, the song, its keys, then the tools.
 constexpr Rect keyRect(int i) {
     return i < 2 ? Rect{int16_t(8 + i * 156), 4, 148, 40}
-                 : Rect{int16_t(58 + (i - 2) % 3 * 86), int16_t(i < 5 ? 82 : 126), 82, int16_t(i < 5 ? 40 : 68)};
+                 : Rect{int16_t(58 + (i - 2) % 3 * 86), int16_t(i < 5 ? 89 : 132), 82, int16_t(i < 5 ? 40 : 62)};
 }
-constexpr Rect kSong{58, 46, 254, 34};
+// The song, and at its right the key back to the player that was on before it.
+constexpr Rect kSong{58, 46, 254, 40}, kResume{230, 46, 82, 40};
 constexpr int kTileY = 124, kTileH = 76;
 constexpr int kClearAllH = 40;
 constexpr int kInfoH = 40;
-constexpr int kTopRowH = 88, kRowH = 41, kQuietH = 40, kLostH = 46;
+constexpr int kLostH = 46;
+// The AI page: a line for each one that needs you, then the others two to a row, or three once
+// there are more than six. All are as high as the screen allows, so that fifteen can be seen at
+// once while none needs you.
+constexpr int kFew = 6, kBoxH = 40, kBoxMost = 64, kNeedMost = 88;
+constexpr int boxW(int across) { return across == 2 ? 160 : 107; }
+// A line with room for its words below its name, and how far down Clear then reaches.
+constexpr int kClearX = 232, kTallH = 68, kClearH = 52;
 constexpr Rect kAlertGo{12, 182, 190, 46}, kAlertLater{212, 182, 96, 46};
 // The gaming panel.
 constexpr Rect kPanelLeft{12, 186, 144, 46}, kPanelRight{164, 186, 144, 46};
@@ -91,7 +99,7 @@ protected:
 };
 
 enum class Hit : uint8_t {
-    None, Hero, Stat, HomeKey, Row, Key, Volume, Tile, NoteBar, AlertGo, AlertLater, Clear, Info, ClearAll,
+    None, Hero, Stat, HomeKey, Row, Key, Resume, Volume, Tile, NoteBar, AlertGo, AlertLater, Clear, Info, ClearAll,
     PanelClose, PanelReset, PanelFine, PanelLag, PanelUndo
 };
 
@@ -103,12 +111,12 @@ struct Target {
 
 enum class Answer : uint8_t { Waiting, Sent, Failed };
 
-// One line of the Ai page.
+// One AI on its page.
 struct AiItem {
     uint8_t row;  // index into Model::rows
     int16_t x, y, w, h;
     bool card;   // it needs you, shown large
-    bool quiet;  // one of the small ones at the end, two in a line
+    bool quiet;  // nothing goes on there
 };
 
 struct AiList {
@@ -140,6 +148,7 @@ struct Model {
     char verdict[kReasonLen + 1];
     bool playing = false;  // the PC plays something that Play would pause
     char song[kSongLen + 1], artist[kSongLen + 1];
+    char other[kNameLen + 1];  // the player that can be gone back to
     int infoCount;
     InfoRow info[kInfoRows];
     Note note;
@@ -177,6 +186,7 @@ public:
 
     const Model& model() const { return m_; }
     AiList aiList() const;
+    static Rect laneOf(const AiItem& item);  // the light of a box
     // Whole minutes since row i entered its state, -1 unknown.
     int minutes(int i) const;
     int newestNeed() const;  // row of the newest one that needs you, -1 none

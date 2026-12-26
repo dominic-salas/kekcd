@@ -19,8 +19,8 @@ constexpr char kDegree = '\x7f';  // degree sign inside stored text
 // Need is a prompt or a question; Wait is anything else that waits for the person. Maybe has
 // ended and may ask something. Odd has said nothing for too long to know.
 enum class State : uint8_t { Idle, Work, Done, Fail, Need, Wait, Maybe, Odd };
-enum class Button : uint8_t { Mic, All, Task, Play, Snip, Screens, Back, Skip, Hotkey };
-constexpr int kButtons = 9;
+enum class Button : uint8_t { Mic, All, Task, Play, Snip, Screens, Back, Skip, Hotkey, Resume };
+constexpr int kButtons = 10;
 
 // Icon keys accepted from the PC, in this order.
 enum class InfoIcon : uint8_t {

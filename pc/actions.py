@@ -93,12 +93,14 @@ class Actions:
         control: Callable[[str], bool | None] = media.control,
         gaming: Callable[[], bool] = lambda: False,
         takes: Callable[[], bool] = lambda: takes_keys(window_in_front()),
+        go_back: Callable[[], bool] = media.go_back,
     ) -> None:
         self._hotkey = hotkey
         self._send_input = send_input
         self._shell_execute = shell_execute
         self._screens_off = screens_off
         self._control = control
+        self._go_back = go_back
         self._gaming = gaming
         self._takes = takes
 
@@ -114,6 +116,8 @@ class Actions:
                 return self._media(key, _PREVIOUS_TRACK)
             case "skip":
                 return self._media(key, _NEXT_TRACK)
+            case "resume":
+                return self._go_back()
             case "snip":
                 keys = self._keys_arrive() and self._chord(_LWIN, _SHIFT, _S)
                 return keys or self._shell_execute("ms-screenclip:")

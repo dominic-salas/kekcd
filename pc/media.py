@@ -7,10 +7,11 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
+from players import Choice, chooser, label_of
+
 log = logging.getLogger("kekcd.media")
 
 _LOOK_EVERY = 1.0  # seconds
-_PLAYING = 4  # as Windows counts them
 _ANSWER_WITHIN = 1.0  # seconds; the board waits 1.5
 
 _CALLS = {
@@ -20,32 +21,36 @@ _CALLS = {
 }
 
 
-def _session() -> Any:
-    """What the media keys would go to, or None if nothing plays or is paused."""
-    from winrt.windows.media.control import (
-        GlobalSystemMediaTransportControlsSessionManager as Manager,
-    )
-
-    return Manager.request_async().get().get_current_session()
-
-
-def control(key: str, session: Callable[[], Any] = _session) -> bool | None:
-    """Whether the player took it. None if Windows knows of no player."""
-    # Without an answer in time it may still happen, so a media key must not follow.
+def _within(seconds: float, ask: Callable[[], bool | None]) -> bool | None:
+    """False without an answer in time: a player that hangs must not hold up the deck."""
     answer: list[bool | None] = [False]
 
-    def ask() -> None:
+    def run() -> None:
         try:
-            player = session()
-            answer[0] = bool(getattr(player, _CALLS[key])().get()) if player else None
-        except Exception:  # a player may fail in any way; the media key is then tried
+            answer[0] = ask()
+        except Exception:  # a player may fail in any way
             answer[0] = None
 
-    # A player that hangs must not hold up the deck.
-    thread = threading.Thread(target=ask, name="media", daemon=True)
+    thread = threading.Thread(target=run, name="media", daemon=True)
     thread.start()
-    thread.join(_ANSWER_WITHIN)
+    thread.join(seconds)
     return answer[0]
+
+
+def control(key: str, session: Callable[[], Any] = chooser.session) -> bool | None:
+    """Whether the player took it. None if Windows knows of no player."""
+
+    def ask() -> bool | None:
+        player = session()
+        return bool(getattr(player, _CALLS[key])().get()) if player else None
+
+    # Without an answer in time it may still happen, so a media key must not follow.
+    return _within(_ANSWER_WITHIN, ask)
+
+
+def go_back(back: Callable[[], bool] = chooser.go_back) -> bool:
+    """Whether the player that was on before plays again. No window comes to the front."""
+    return bool(_within(_ANSWER_WITHIN, back))
 
 
 @dataclass(frozen=True)
@@ -55,18 +60,20 @@ class Song:
     playing: bool = False
     title: str = ""
     artist: str = ""
+    other: str = ""  # the player that can be gone back to
 
 
-def now_on(session: Callable[[], Any] = _session) -> Song:
-    player = session()
+def now_on(choose: Callable[[], Choice] = chooser.choose) -> Song:
+    choice = choose()
+    player, playing = choice.session, choice.playing
     if not player:
         return Song()
-    playing = int(player.get_playback_info().playback_status) == _PLAYING
+    other = label_of(str(choice.other.source_app_user_model_id)) if choice.other else ""
     try:
         said = player.try_get_media_properties_async().get()
-        return Song(playing, str(said.title or "").strip(), str(said.artist or "").strip())
+        return Song(playing, str(said.title or "").strip(), str(said.artist or "").strip(), other)
     except Exception:  # between two songs a player may have nothing to say
-        return Song(playing)
+        return Song(playing, other=other)
 
 
 class PlayingWatch:

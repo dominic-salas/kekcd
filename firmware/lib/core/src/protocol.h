@@ -42,7 +42,7 @@ struct Message {
     Game game;
     GameWhy why;  // Game; Fit uses why.reason for the answer
     bool playing;  // Media
-    char song[kSongLen + 1], artist[kSongLen + 1];  // Media
+    char song[kSongLen + 1], artist[kSongLen + 1], other[kNameLen + 1];  // Media
     Button key;  // Did
 };
 

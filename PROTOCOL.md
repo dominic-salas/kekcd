@@ -12,7 +12,7 @@ The PC side is `pc/link.py` and `pc/app.py`; the board side is `firmware/lib/cor
 | `{"t":"time","epoch":1798156800,"off":-300}` | After every `hello`, then every 60 s. UTC seconds, and local minutes from UTC |
 | `{"t":"stats","cpu":23,"temp":61,"ram":58,"gpu":41}` | Every second. Whole numbers, `null` if unknown |
 | `{"t":"audio","mic":false,"all":false,"vol":64}` | On every change. `true` is muted, `null` unknown. `vol` is 0 to 100 |
-| `{"t":"media","on":true,"title":"Song","artist":"Someone"}` | On every change, and after `hello` if there is anything to say. `on`: something plays, so Play would pause it. `title` and `artist`, up to 60 characters each, are left out when nothing is on or `config.toml` hides them |
+| `{"t":"media","on":true,"title":"Song","artist":"Someone"}` | On every change, and after `hello` if there is anything to say. `on`: something plays, so Play would pause it. `title` and `artist`, up to 60 characters each, are left out when nothing is on or `config.toml` hides them. `other`, up to 24 characters, names the player that `resume` goes back to, and is left out when there is none |
 | `{"t":"ai","n":2,"s":[["ai0","Local model","work",12,"model",false]]}` | On every change. `n` is the total, `s` up to 16 rows: id, name, state, whole minutes in that state or `null`, icon, whether a tap opens something on the PC, and `1` if you have already dealt with a `need`, so it is shown quietly. States: `need`, `wait`, `fail`, `maybe` (may need you), `work`, `done`, `odd` (not sure), `idle`. `lost`, up to 60 characters, says why no AI can report, and is left out while they can |
 | `{"t":"alert","id":"q1","name":"Coding agent","opens":true}` | Once for each time an AI starts to need you. The id is the alert's own, not the row's |
 | `{"t":"clear","id":"q1"}` | When that is over, or you dealt with it |
@@ -32,8 +32,8 @@ Icons: `printer`, `globe`, `app`, `model`, `disk`, `server`, `film`, `warning`, 
 
 | Message | When |
 |:--|:--|
-| `{"t":"hello","v":1,"fw":"0.4.0","panel":"ili9341"}` | At boot and in answer to `hi` |
-| `{"t":"btn","k":"mic"}` | A button: `mic`, `all`, `back`, `play`, `skip`, `task`, `snip`, `screens`, `hotkey`. `back` and `skip` are the previous and next track |
+| `{"t":"hello","v":1,"fw":"0.5.0","panel":"ili9341"}` | At boot and in answer to `hi` |
+| `{"t":"btn","k":"mic"}` | A button: `mic`, `all`, `back`, `play`, `skip`, `task`, `snip`, `screens`, `hotkey`, `resume`. `back` and `skip` are the previous and next track; `resume` plays the `other` player and pauses the rest |
 | `{"t":"vol","v":64}` | While the volume slider moves, then once with `"end":true` |
 | `{"t":"fit","v":"lag"}` | A tap in the panel: `fine`, `lag`, `undo` or `reset` |
 | `{"t":"open","id":"ai0"}` | A row, a card or an alert was tapped |

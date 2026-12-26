@@ -32,6 +32,7 @@ Windows: sound, load, disks, buttons ---------+
 | `pc_info.py` | The rows of the More page |
 | `stats.py`, `audio.py`, `actions.py` | Load and temperature, mute and volume, the buttons |
 | `media.py` | Play, back and skip through Windows' media controls, and what is on |
+| `players.py` | Which player that is: the one that is heard, and the one to go back to |
 | `foreground.py` | Whether the window in front would get keys |
 | `keep.py` | What the Windows task runs: starts `app.py`, and again if it dies |
 | `flags.py` | Which flags you have cleared, also after a restart |
@@ -73,7 +74,7 @@ Single parts: in `pc`, `.venv\Scripts\python -m pytest tests\test_app.py`, `.ven
 
 **What a button does.** Change its `case` in `Actions.perform()`, `pc/actions.py`. Its words and icon are in `Ui::buttons()`, `ui.cpp`.
 
-**A new button.** Add it to `Button` and `kButtons` in `model.h` and to `kButtonKeys` in `protocol.cpp`. Its place is its position in `kKeys` or, on Home, `kHomeKeys` (`app.cpp`) and in `geo::keyRect()` or `homeRect()` (`app.h`); its words and icon are in `Ui::buttons()`, in the same order as `kKeys`, and so is its name in `nameOf()`. Handle its key in `actions.py` and list it in `PROTOCOL.md`. Both pages are full at eight, so replacing one is much easier.
+**A new button.** Add it to `Button` and `kButtons` in `model.h` and to `kButtonKeys` in `protocol.cpp`. Its place is its position in `kKeys` or, on Home, `kHomeKeys` (`app.cpp`) and in `geo::keyRect()` or `homeRect()` (`app.h`); its words and icon are in `Ui::buttons()`, in the same order as `kKeys`, and so is its name in `nameOf()`. Handle its key in `actions.py` and list it in `PROTOCOL.md`. Both pages are full at eight, so replacing one is much easier. The key back to the last player, `Resume`, is there only while there is one, and has a place of its own: `geo::kResume`.
 
 **A new page.** Add it to `Page` and `kPages` in `model.h`, its key to `pageOf()` in `protocol.cpp`, a draw function and a tab name and icon in `ui.cpp`, and its height and taps in `app.cpp`. Five tabs of `kTabW` pixels leave 40 for the block, so make `kTabW` 48 for six, or replace a page. If it needs data, add a message in `PROTOCOL.md`, `protocol.cpp`, `app.cpp` and `pc/app.py`.
 
@@ -83,11 +84,11 @@ Single parts: in `pc`, `.venv\Scripts\python -m pytest tests\test_app.py`, `.ven
 
 ## Where it stands
 
-Version 0.4.0, December 2026. Everything in the README is built.
+Version 0.5.0, December 2026. Everything in the README is built.
 
 **Tested**
 
-- The board's code runs on the PC: 130 tests with simulated touches and messages, and a picture of every screen, each one looked at.
+- The board's code runs on the PC: 132 tests with simulated touches and messages, and a picture of every screen, each one looked at.
 - The PC program: tests for every part, and one that runs the whole program against a pretend board with a real AI input and a pretend LLM server.
 - Both board programs, `E32R28T` and `CYD`, build.
 - Graphics memory and temperature were read from a real NVIDIA card.
@@ -102,7 +103,7 @@ Version 0.4.0, December 2026. Everything in the README is built.
 - Ollama, LM Studio, llama.cpp and Claude Code have not been connected for real; the tests imitate their traffic.
 - `.\kekcd flash` and the whole setup have not been run from a fresh download, and nothing has been tried on Windows 10.
 - The limits in `[game]` are estimates. Nobody has played a game against them yet; the verdicts are there to correct them.
-- The media buttons: whether something plays was read from Windows for real, but no real player was paused or skipped, and no real title was shown.
+- The media buttons: whether something plays was read from Windows for real, and so was which player is heard, but no real player was paused, skipped or gone back to, and no real title was shown.
 - Opening a drive or Task Manager from the More page, and an AI that goes silent for two hours, outside the tests.
 - A second microphone for calls, and an administrator's window in front.
 - Games with Vanguard, Ricochet or other strict anti-cheat. The code gives them no reason to complain, but nobody has tried.

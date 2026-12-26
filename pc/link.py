@@ -7,6 +7,7 @@ has answered "hello".
 import json
 import logging
 import time
+import unicodedata
 from collections import deque
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
@@ -34,9 +35,16 @@ _SILENT_AFTER = 15.0  # the board sends "up" every 5 s
 _BAUD = 115200  # as in firmware/src/main.cpp
 
 
+def _plain(c: str) -> str:
+    if " " <= c <= "~" or c == "\u00b0":
+        return c
+    base = unicodedata.normalize("NFD", c)[0]
+    return base if base.isascii() and base.isalpha() else "?"
+
+
 def text(value: str, limit: int) -> str:
-    """Printable ASCII and the degree sign, cut to length."""
-    return "".join(c if " " <= c <= "~" or c == "\u00b0" else "?" for c in value)[:limit]
+    """Printable ASCII and the degree sign, cut to length. Letters lose their accents."""
+    return "".join(map(_plain, unicodedata.normalize("NFC", value)))[:limit]
 
 
 def encode(message: Message) -> bytes:

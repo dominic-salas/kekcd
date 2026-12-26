@@ -147,7 +147,7 @@ def test_alert_text_is_cleaned_and_cut() -> None:
     board.connect()
     board.link.alert("a1", "Caf\u00e9\n" + "n" * 40, True)
     (message,) = board.received("alert")
-    assert message["name"] == "Caf??" + "n" * 19
+    assert message["name"] == "Cafe?" + "n" * 19
     assert message["opens"] is True
 
 

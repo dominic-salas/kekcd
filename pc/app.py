@@ -119,6 +119,7 @@ class Playing:
     on: bool = False
     title: str = ""
     artist: str = ""
+    other: str = ""  # the player that can be gone back to
 
 
 # A name for something that changed, a provider's news, or what it gave when read.
@@ -502,6 +503,8 @@ class App:
         if self._playing.title:
             message["title"] = text(self._playing.title, 60)
             message["artist"] = text(self._playing.artist, 60)
+        if self._playing.other:
+            message["other"] = text(self._playing.other, 24)
         self._link.send(message)
 
     def _update_audio(self) -> None:
@@ -798,7 +801,7 @@ def main(arguments: list[str]) -> None:
 
     def tell(song: Song) -> None:
         shown = (song.title, song.artist) if config.song else ("", "")
-        events.put(Playing(song.playing, *shown))
+        events.put(Playing(song.playing, *shown, song.other))
 
     playing = PlayingWatch(tell)
     playing.start()

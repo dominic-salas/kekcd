@@ -41,7 +41,7 @@ struct Silent : Output {
 
 struct Shot {
     Silent out;
-    App app{out, "0.4.0", "ili9341"};
+    App app{out, "0.5.0", "ili9341"};
     Ui ui{app};
     Frame frame;
     Compositor screen{frame, ui, kBarH};
@@ -149,7 +149,7 @@ int main(int argc, char** argv) {
         s.keep = "{\"t\":\"game\",\"s\":\"busy\"}", s.line(s.keep);
         s.run(1500), s.save("home_hot_muted");
         s.line("{\"t\":\"media\",\"on\":true,\"title\":\"A long song title that does not fit in the line\","
-               "\"artist\":\"An artist with friends\"}");
+               "\"artist\":\"An artist with friends\",\"other\":\"TIDAL\"}");
         s.go(Page::Home), s.save("home_playing");
         s.go(Page::Buttons), s.save("buttons_muted");
         s.go(Page::Pc), s.save("pc_hot");
@@ -159,7 +159,7 @@ int main(int argc, char** argv) {
         s.usual();
         s.ai("[\"a\",\"Coding agent\",\"maybe\",4],[\"b\",\"Overnight job\",\"odd\",190,\"clock\"],"
              "[\"c\",\"Research agent\",\"wait\",2],[\"d\",\"A rather long name here\",\"maybe\",75]", 4);
-        s.line("{\"t\":\"media\",\"on\":true,\"title\":\"Song title\",\"artist\":\"Artist\"}");
+        s.line("{\"t\":\"media\",\"on\":true,\"title\":\"Song title\",\"artist\":\"Artist\",\"other\":\"Apple Music\"}");
         s.run(1500), s.save("home_unsure");
         s.go(Page::Ai), s.save("ai_unsure");
         s.go(Page::Buttons), s.save("buttons_song");

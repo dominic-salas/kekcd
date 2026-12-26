@@ -67,7 +67,7 @@ void App::restart() {
     for (int16_t& u : m_.why.use) u = -1;
     m_.panel = m_.judged = m_.undo = false;
     m_.playing = false;
-    m_.song[0] = m_.artist[0] = '\0';
+    m_.song[0] = m_.artist[0] = m_.other[0] = '\0';
     refind();
     changed();
 }
@@ -176,6 +176,7 @@ void App::onLine(const char* line, size_t length, uint32_t now) {
             m_.playing = m.playing;
             memcpy(m_.song, m.song, sizeof m_.song);
             memcpy(m_.artist, m.artist, sizeof m_.artist);
+            memcpy(m_.other, m.other, sizeof m_.other);
             break;
         case MsgType::Did:
             if (m_.flashing && m_.flashKey == m.key && m_.answer == Answer::Waiting) {
@@ -380,19 +381,39 @@ int App::newestNeed() const {
     return best;
 }
 
+Rect App::laneOf(const AiItem& item) {
+    return {int16_t(item.x + 7), int16_t(item.y + 9), 5, int16_t(item.h - 18)};
+}
+
 AiList App::aiList() const {
     AiList list{};
-    int y = -m_.scroll[int(Page::Ai)];
-    const int first = y;
-    if (m_.lost[0]) y += geo::kLostH;
+    const int lost = m_.lost[0] ? geo::kLostH : 0, first = lost - m_.scroll[int(Page::Ai)];
+    int needs = 0;
+    for (int i = 0; i < m_.rowCount; ++i) needs += m_.rows[i].state == State::Need && !m_.rows[i].cleared;
+    const int others = m_.rowCount - needs, two = (others + 1) / 2;
+    const bool few = others <= geo::kFew && lost + (needs + two) * geo::kBoxH <= kBodyH;
+    const int across = few ? 2 : 3, lines = few ? two : (others + 2) / 3, wide = geo::boxW(across);
+    // What is left of the screen goes to those that need you first.
+    int spare = kBodyH - lost - (needs + lines) * geo::kBoxH;
+    auto share = [&](int among, int most) {
+        const int each = spare <= 0 || !among ? 0 : spare / among > most ? most : spare / among;
+        spare -= each * among;
+        return int16_t(geo::kBoxH + each);
+    };
+    const int16_t needH = share(needs, geo::kNeedMost - geo::kBoxH);
+    const int16_t boxH = share(lines, geo::kBoxMost - geo::kBoxH);
     auto add = [&](int row) {
+        const int n = list.count - needs;
         AiItem& item = list.items[list.count++];
-        bool card = m_.rows[row].state == State::Need && !m_.rows[row].cleared;
-        item = {uint8_t(row), 0, int16_t(y), kScreenW, int16_t(card ? geo::kTopRowH : geo::kRowH), card, false};
-        y += item.h;
+        if (n < 0)
+            item = {uint8_t(row), 0, int16_t(first + (n + needs) * needH), kScreenW, needH, true, false};
+        else
+            item = {uint8_t(row), int16_t(n % across * wide),
+                    int16_t(first + needs * needH + n / across * boxH), int16_t(wide - 1), boxH, false,
+                    m_.rows[row].state == State::Idle};
     };
     // What needs you newest first, then what else waits, stopped, may need you, ready, working
-    // and not known. One that was dealt with takes one grey row below them, then come the quiet ones.
+    // and not known. Below them one that was dealt with, and last the quiet ones.
     bool used[kMaxRows] = {};
     for (;;) {
         int best = -1;
@@ -409,16 +430,9 @@ AiList App::aiList() const {
             if (m_.rows[i].state == s) add(i);
     for (int i = 0; i < m_.rowCount; ++i)
         if (m_.rows[i].state == State::Need && m_.rows[i].cleared) add(i);
-    int half = 0;
-    for (int i = 0; i < m_.rowCount; ++i) {
-        if (m_.rows[i].state != State::Idle) continue;
-        list.items[list.count++] = {uint8_t(i), int16_t(half ? kScreenW / 2 : 0), int16_t(y),
-                                    kScreenW / 2, geo::kQuietH, false, true};
-        if (half) y += geo::kQuietH;
-        half ^= 1;
-    }
-    if (half) y += geo::kQuietH;
-    list.height = y - first;
+    for (int i = 0; i < m_.rowCount; ++i)
+        if (m_.rows[i].state == State::Idle) add(i);
+    list.height = lost + needs * needH + lines * boxH;
     return list;
 }
 
@@ -481,7 +495,7 @@ Target App::exact(int x, int y, int page) const {
             for (int i = 0; i < list.count; ++i) {
                 const AiItem& item = list.items[i];
                 if (y < item.y || y >= item.y + item.h || x < item.x || x >= item.x + item.w) continue;
-                if (item.card && x >= 232 && y < item.y + 52)
+                if (item.card && x >= geo::kClearX && (item.h < geo::kTallH || y < item.y + geo::kClearH))
                     return {Hit::Clear, item.row};
                 return {Hit::Row, item.row};
             }
@@ -489,6 +503,7 @@ Target App::exact(int x, int y, int page) const {
         }
         case Page::Buttons:
             if (y >= geo::kVolume.y - 2 && x < geo::kVolume.x + geo::kVolume.w + 3) return {Hit::Volume, 0};
+            if (m_.other[0] && inside(x, y, geo::kResume)) return {Hit::Resume, 0};
             for (int i = 0; i < kPageKeys; ++i) {
                 Rect r = geo::keyRect(i);
                 if (inside(x, y, r.x - 2, r.y - 2, r.w + 4, r.h + 4)) return {Hit::Key, uint8_t(i)};
@@ -578,13 +593,14 @@ void App::record(bool isDown, Point at, int z, uint32_t now) {
 
 static const char* nameOf(Target target) {
     static const char* const keys[kButtons] = {"mic",     "all",  "task", "play",   "snip",
-                                                "screens", "back", "skip", "hotkey"};
+                                                "screens", "back", "skip", "hotkey", "resume"};
     switch (target.kind) {
         case Hit::Hero: return "hero";
         case Hit::Stat: return "stat";
         case Hit::HomeKey: return keys[int(kHomeKeys[target.index])];
         case Hit::Row: return "row";
         case Hit::Key: return keys[int(kKeys[target.index])];
+        case Hit::Resume: return "resume";
         case Hit::Volume: return "volume";
         case Hit::Tile: return "tile";
         case Hit::NoteBar: return "note";
@@ -885,6 +901,9 @@ void App::act(Target target, uint32_t now) {
         case Hit::Key:
             press(kKeys[target.index], now);
             break;
+        case Hit::Resume:
+            press(Button::Resume, now);
+            break;
         case Hit::Row:
             if (target.index < m_.rowCount) {
                 reply("open", m_.rows[target.index].id);
@@ -1034,7 +1053,7 @@ void App::render(Compositor& screen, uint32_t now) {
             for (int i = 0; i < list.count; ++i) {
                 State s = m_.rows[list.items[i].row].state;
                 if (!list.items[i].card && s == State::Work)
-                    screen.invalidate({6, int16_t(list.items[i].y + 7), 7, 27});
+                    screen.invalidate(laneOf(list.items[i]));
             }
         }
     }

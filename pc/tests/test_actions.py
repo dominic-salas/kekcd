@@ -53,6 +53,14 @@ def chord(*keys: int) -> list[tuple[int, bool]]:
     return [(k, False) for k in keys] + [(k, True) for k in reversed(keys)]
 
 
+def test_going_back_to_a_player_sends_no_keys() -> None:
+    fakes = Fakes()
+    for plays in (True, False):
+        with_player = actions.Actions(send_input=fakes.send_input, go_back=lambda p=plays: p)
+        assert with_player.perform("resume") is plays
+    assert fakes.sent == []
+
+
 def test_task_sends_ctrl_shift_esc() -> None:
     fakes = Fakes()
     assert fakes.actions().perform("task")

@@ -32,6 +32,8 @@ public:
 private:
     void home(Canvas& c);
     void ai(Canvas& c);
+    void needs(Canvas& c, const AiItem& item);
+    void one(Canvas& c, const AiItem& item);
     void buttons(Canvas& c);
     void pc(Canvas& c);
     void more(Canvas& c);

@@ -331,9 +331,96 @@ void Ui::home(Canvas& c) {
 
 // ---- AI ----
 
+// One that needs you, across the page.
+void Ui::needs(Canvas& c, const AiItem& item) {
+    const Model& m = app_.model();
+    const Session& s = m.rows[item.row];
+    const int y = item.y;
+    const bool tall = item.h >= geo::kTallH;
+    c.fill(0, y, kScreenW, item.h - 1, down(m, Hit::Row, item.row) ? kRedDown : kRed);
+    icon(c, iconNeed24, 12, y + (tall ? 11 : (item.h - 24) / 2), kInk);
+    char age[24], line[56];
+    const char* words = tall ? "Waiting for you on the PC" : "Waiting for you";
+    const int minutes = app_.minutes(item.row);
+    if (minutes >= 1) span(age, minutes);
+    snprintf(line, sizeof line, minutes >= 1 ? "%s, %s" : "%s", words, age);
+    if (tall) {
+        drawTextFitted(c, fontCond28, 46, y + 32, s.name, 182, kInk);
+        text(c, fontSemi17, 13, y + 61, line, kInk);
+    } else {
+        const int middle = y + item.h / 2;
+        drawTextFitted(c, fontBold18, 46, middle - 2, s.name, 180, kInk);
+        drawTextFitted(c, fontSemi15, 46, middle + 14, line, 180, kInk);
+    }
+    const uint16_t face = down(m, Hit::Clear, item.row) ? grey(0x3a) : kInk;
+    const int high = tall ? 40 : item.h - 9;
+    c.roundRect({236, int16_t(y + 4), 76, int16_t(high)}, 3, face, face);
+    drawTextCentred(c, fontBold17, 274, y + 4 + high / 2 + 6, "Clear", kBright);
+}
+
+void Ui::one(Canvas& c, const AiItem& item) {
+    const Model& m = app_.model();
+    const Session& s = m.rows[item.row];
+    const bool pressed = down(m, Hit::Row, item.row);
+    const bool waiting = s.state == State::Need;  // dealt with, or it would have a line
+    // what can wait steps back, and what waits for you stands out
+    const bool asks = s.state == State::Wait, calm = item.quiet || waiting || s.state == State::Odd;
+    const Rect box{int16_t(item.x + 2), int16_t(item.y + 2), int16_t(item.w - 3), int16_t(item.h - 4)};
+    if (asks) {
+        const uint16_t face = pressed ? kDim : kBright;
+        c.box(box, face, face);
+    } else if (!item.quiet) {
+        const uint16_t edge = s.state == State::Fail    ? kWarn
+                              : s.state == State::Done  ? kOk
+                              : s.state == State::Maybe ? kBright
+                              : calm                    ? kLine
+                                                        : grey(0x5c);
+        c.box(box, pressed ? kTrack : calm ? kPanel : kRaised, edge);
+    } else if (pressed) {
+        c.box(box, kRaised, kRaised);
+    }
+    int x = item.x + 10;
+    if (!asks && !item.quiet) {
+        const Rect r = App::laneOf(item);
+        if (waiting) c.fill(r.x, r.y, r.w, r.h, grey(0x77));
+        else lane(c, s.state, r.x, r.y, r.w, r.h, m.now, item.row);
+        x = r.x + r.w + 5;
+    }
+    const char* word = waiting                    ? "Waiting"
+                       : s.state == State::Maybe  ? "May need you"
+                       : s.state == State::Odd    ? "Not sure"
+                       : asks                     ? "Your turn"
+                       : s.state == State::Fail   ? "Stopped"
+                       : s.state == State::Done   ? "Ready"
+                                                  : "Working";
+    const uint16_t strong = asks ? kInk : calm ? kDim : kBright;
+    // The picture is there only where the name fits beside it.
+    const Icon* glyph = infoIcon(s.icon, true);
+    const int beside = item.x + item.w - 4 - x - 25;
+    if (glyph && textWidth(item.quiet ? fontSemi14 : fontBold14, s.name) <= beside &&
+        (item.quiet || textWidth(fontBar, word) <= beside)) {
+        icon(c, *glyph, x - 2, item.y + (item.h - 24) / 2, strong);
+        x += 25;
+    }
+    const int room = item.x + item.w - 4 - x, middle = item.y + item.h / 2;
+    const int minutes = app_.minutes(item.row);
+    const bool aged = !item.quiet && item.h >= 58 && minutes >= 0;
+    const int base = item.quiet ? middle + 5 : aged ? middle - 11 : middle - 3;
+    const Font& face = item.quiet ? fontSemi15 : fontBold16;
+    const Font& small = item.quiet ? fontSemi14 : fontBold14;
+    drawTextFitted(c, textWidth(face, s.name) <= room ? face : small, x, base, s.name, room, strong);
+    if (item.quiet) return;
+    drawTextFitted(c, fontBar, x, base + 16, word, room,
+                   s.state == State::Fail ? kWarn : s.state == State::Done ? kOk : strong);
+    if (!aged) return;
+    char age[24];
+    span(age, minutes);
+    drawTextFitted(c, fontBar, x, base + 32, age, room, asks ? kInk : kDim);
+}
+
 void Ui::ai(Canvas& c) {
     const Model& m = app_.model();
-    AiList list = app_.aiList();
+    const AiList list = app_.aiList();
     if (m.total < 0) text(c, fontBold17, 12, 26, "--", kDim);
     int top = -m.scroll[int(Page::Ai)];
     if (m.lost[0] && c.touches(0, top, kScreenW, geo::kLostH)) {
@@ -348,72 +435,9 @@ void Ui::ai(Canvas& c) {
     }
     for (int i = 0; i < list.count; ++i) {
         const AiItem& item = list.items[i];
-        const Session& s = m.rows[item.row];
-        int y = item.y;
-        if (!c.touches(item.x, y, item.w, item.h)) continue;
-        bool pressed = down(m, Hit::Row, item.row);
-        const Icon* glyph = infoIcon(s.icon, true);
-        if (item.quiet) {
-            if (pressed) c.fill(item.x, y, item.w, item.h, kRaised);
-            icon(c, glyph ? *glyph : iconAi24, item.x + 10, y + 8, kDim);
-            drawTextFitted(c, fontSemi15, item.x + 40, y + 25, s.name, 116, kDim);
-        } else if (item.card) {
-            c.fill(0, y, kScreenW, item.h, pressed ? kRedDown : kRed);
-            icon(c, iconNeed24, 12, y + 11, kInk);
-            drawTextFitted(c, fontCond28, 46, y + 32, s.name, 182, kInk);
-            uint16_t face = down(m, Hit::Clear, item.row) ? grey(0x3a) : kInk;
-            c.roundRect({236, int16_t(y + 4), 76, 40}, 3, face, face);
-            drawTextCentred(c, fontBold17, 274, y + 30, "Clear", kBright);
-            char age[24], line[56] = "Waiting for you on the PC";
-            int minutes = app_.minutes(item.row);
-            if (minutes >= 1) {
-                span(age, minutes);
-                snprintf(line, sizeof line, "Waiting for you on the PC, %s", age);
-            }
-            text(c, fontSemi17, 13, y + 67, line, kInk);
-        } else {
-            if (pressed) c.fill(0, y, kScreenW, item.h, kRaised);
-            const bool waiting = s.state == State::Need;  // dealt with, or it would be a card
-            if (waiting)
-                c.fill(6, y + 7, 7, 27, grey(0x77));
-            else
-                lane(c, s.state, 6, y + 7, 7, 27, m.now, item.row);
-            // what can wait steps back, and what waits for you stands out
-            const bool asks = s.state == State::Wait, calm = waiting || s.state == State::Odd;
-            icon(c, glyph ? *glyph : iconAi24, 22, y + 8, calm ? kDim : kBright);
-            const char* word = waiting ? "Waiting"
-                               : s.state == State::Maybe ? "May need you"
-                               : s.state == State::Odd ? "Not sure"
-                               : s.state == State::Wait ? "Your turn"
-                               : s.state == State::Fail ? "Stopped"
-                               : s.state == State::Done ? "Ready"
-                                                        : "Working";
-            uint16_t colour = calm ? kDim
-                              : asks ? kInk
-                              : s.state == State::Fail ? kWarn
-                              : s.state == State::Done ? kOk
-                                                       : kBright;
-            int edge = 308;
-            int minutes = app_.minutes(item.row);
-            if (minutes >= 0) {
-                char age[24];
-                span(age, minutes);
-                right(c, fontSemi15, edge, y + 27, age, kDim);
-                edge -= textWidth(fontSemi15, age) + 7;
-            }
-            const Font& face = calm || s.state == State::Maybe ? fontSemi15 : fontBold17;
-            if (asks) {
-                const int wide = textWidth(face, word) + 14;
-                c.roundRect({int16_t(edge - wide), int16_t(y + 8), int16_t(wide), 25}, 3, kBright, kBright);
-                edge -= 7;
-            }
-            right(c, face, edge, y + 27, word, colour);
-            int room = edge - textWidth(face, word) - (asks ? 12 : 10) - 54;
-            const bool fits = textWidth(fontCond24, s.name) <= room;  // smaller sooner than cut
-            drawTextFitted(c, fits ? fontCond24 : fontSemi17, 54, y + (fits ? 29 : 27), s.name, room,
-                           calm ? kDim : kBright);
-        }
-        if (!item.quiet) c.fill(0, y + item.h - 1, kScreenW, 1, kLine);
+        if (!c.touches(item.x, item.y, item.w, item.h)) continue;
+        if (item.card) needs(c, item);
+        else one(c, item);
     }
 }
 
@@ -441,11 +465,28 @@ void Ui::buttons(Canvas& c) {
     }
     // what is on, bright while it plays
     const Rect& s = geo::kSong;
+    const Rect& back = geo::kResume;
+    const int wide = m.other[0] ? back.x - s.x - 8 : s.w;
     if (m.song[0]) {
-        drawTextFitted(c, fontBold17, s.x, s.y + 15, m.song, s.w, m.playing ? kBright : kDim);
-        drawTextFitted(c, fontSemi15, s.x, s.y + 30, m.artist, s.w, kDim);
+        drawTextFitted(c, fontBold17, s.x, s.y + 17, m.song, wide, m.playing ? kBright : kDim);
+        drawTextFitted(c, fontSemi15, s.x, s.y + 33, m.artist, wide, kDim);
     } else {
-        text(c, fontSemi16, s.x, s.y + 22, m.playing ? "Playing" : "Nothing playing", kDim);
+        drawTextFitted(c, fontSemi16, s.x, s.y + 25, m.playing ? "Playing" : "Nothing playing", wide, kDim);
+    }
+    if (m.other[0] && c.touches(back.x, back.y, back.w, back.h)) {
+        const bool pressed = down(m, Hit::Resume);
+        const bool answered = m.flashing && m.flashKey == Button::Resume && m.answer != Answer::Waiting;
+        const int cx = back.x + back.w / 2, o = pressed ? 1 : 0;
+        c.roundRect(back, 3, pressed ? kTrack : kPanel, kLine);
+        if (answered) {
+            drawTextCentred(c, fontBold15, cx, back.y + 25, m.answer == Answer::Sent ? "Sent" : "Failed", kBright);
+        } else {
+            drawTextCentred(c, fontBar, cx, back.y + 16 + o, "Back to", kDim);
+            const int room = back.w - 8;
+            const Font& face = textWidth(fontBold15, m.other) <= room ? fontBold15 : fontBar;
+            const int full = textWidth(face, m.other);
+            drawTextFitted(c, face, cx - (full < room ? full : room) / 2, back.y + 32 + o, m.other, room, kBright);
+        }
     }
     static const char* const names[kPageKeys] = {"Mic",  "Mic + sound",  "Back",           "Play",
                                                  "Skip", "Task Manager", "Capture screen", "Monitors off"};
@@ -454,7 +495,8 @@ void Ui::buttons(Canvas& c) {
     for (int i = 0; i < kPageKeys; ++i) {
         Rect r = geo::keyRect(i);
         if (!c.touches(r.x, r.y, r.w, r.h)) continue;
-        bool wide = i < 2, muted = wide && (i ? m.audio.all : m.audio.mic) == 1;
+        const bool wide = i < 2;
+        bool muted = wide && (i ? m.audio.all : m.audio.mic) == 1;
         bool pressed = down(m, Hit::Key, i);
         uint16_t fill = muted ? (pressed ? grey(0xcf) : kBright) : (pressed ? kTrack : kPanel);
         uint16_t ink = muted ? kInk : kBright;
@@ -471,14 +513,14 @@ void Ui::buttons(Canvas& c) {
             continue;
         }
         const Icon& glyph = sent ? iconDone32 : failed ? iconCross32 : pause ? iconPause32 : *glyphs[i];
-        icon(c, glyph, r.x + r.w / 2 - 16, r.y + (i < 5 ? 4 : 3) + o, ink);
+        icon(c, glyph, r.x + r.w / 2 - 16, r.y + (i < 5 ? 4 : 0) + o, ink);
         if (i < 5) continue;  // the music keys say it with their pictures
         char first[24], second[24];
-        int lines = wrapText(fontBold15, sent ? "Sent" : failed ? "Failed" : names[i], r.w - 12, first, second,
+        int lines = wrapText(fontBold14, sent ? "Sent" : failed ? "Failed" : names[i], r.w - 12, first, second,
                              sizeof first);
-        int cx = r.x + r.w / 2, base = r.y + 46 + o;
-        drawTextCentred(c, fontBold15, cx, base, first, ink);
-        if (lines > 1) drawTextCentred(c, fontBold15, cx, base + 14, second, ink);
+        int cx = r.x + r.w / 2, base = r.y + 44 + o;
+        drawTextCentred(c, fontBold14, cx, base, first, ink);
+        if (lines > 1) drawTextCentred(c, fontBold14, cx, base + 13, second, ink);
     }
 }
 

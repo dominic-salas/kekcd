@@ -46,7 +46,7 @@ struct Panel : Sink {
 
 struct Rig {
     Fake out;
-    App app{out, "0.4.0", "ili9341"};
+    App app{out, "0.5.0", "ili9341"};
     Ui ui{app};
     Panel panel;
     Compositor screen{panel, ui, kBarH};
@@ -261,12 +261,12 @@ TEST(volume_follows_the_finger_at_a_limited_rate) {
     r.go(Page::Buttons);
     r.line("{\"t\":\"audio\",\"vol\":50}");
     r.drag(30, 150, 30, 73, 600);
-    CHECK(r.m().volume == 83 && r.app.page() == int(Page::Buttons));
+    CHECK(r.m().volume == 82 && r.app.page() == int(Page::Buttons));
     int sent = r.out.count("\"vol\"");
     CHECK(sent >= 3 && sent <= 13);  // about one per 66 ms, and the last
-    CHECK(r.out.count("\"v\":83,\"end\":true") == 1);
+    CHECK(r.out.count("\"v\":82,\"end\":true") == 1);
     r.line("{\"t\":\"audio\",\"vol\":20}");  // stale: still settling
-    CHECK(r.m().volume == 83);
+    CHECK(r.m().volume == 82);
     r.wait(600);
     r.line("{\"t\":\"audio\",\"vol\":20}");
     CHECK(r.m().volume == 20);
@@ -601,9 +601,9 @@ TEST(a_ready_row_without_a_page_says_it_was_seen_and_a_working_one_nothing) {
     r.frames(100);
     r.go(Page::Ai);
     r.line(rows);
-    r.tap(100, 60);
+    r.tap(260, 30);
     CHECK(!r.m().note.name[0]);
-    r.tap(100, 20);
+    r.tap(50, 30);
     CHECK_STR(r.m().note.line, "Marked as seen");
     CHECK(r.out.count("\"t\":\"open\",\"id\":\"a\"") == 1);
 }
@@ -626,10 +626,12 @@ void stroke(Rig& r, int x0, int y0, int x1, int y1, int ms) {
 }
 
 // Home with a full list of AIs on every page that scrolls.
+// More than the AI page can show at once.
 void crowd(Rig& r) {
-    r.line("{\"t\":\"ai\",\"n\":8,\"s\":[[\"a\",\"A\",\"work\",1],[\"b\",\"B\",\"work\",1],"
-           "[\"c\",\"C\",\"work\",1],[\"d\",\"D\",\"work\",1],[\"e\",\"E\",\"work\",1],"
-           "[\"f\",\"F\",\"work\",1],[\"g\",\"G\",\"work\",1],[\"h\",\"H\",\"work\",1]]}");
+    std::string rows = "{\"t\":\"ai\",\"n\":16,\"s\":[";
+    for (int i = 0; i < kMaxRows; ++i)
+        rows += std::string(i ? "," : "") + "[\"" + char('a' + i) + "\",\"A\",\"work\",1]";
+    r.line(rows + "]}");
     r.frames(100);
 }
 
@@ -681,7 +683,7 @@ TEST(a_volume_drag_turns_the_page_only_when_sideways) {
     r.line("{\"t\":\"audio\",\"mic\":false,\"vol\":50}");
     stroke(r, 30, 150, 34, 76, 200);
     CHECK(r.app.page() == int(Page::Buttons));
-    CHECK(r.out.count("\"v\":78,\"end\":true") == 1);
+    CHECK(r.out.count("\"v\":77,\"end\":true") == 1);
     stroke(r, 30, 100, 180, 104, 120);
     CHECK(r.app.page() == int(Page::Home));
 }
@@ -772,7 +774,7 @@ TEST(one_that_needs_you_clears_from_its_card) {
     AiList list = r.app.aiList();
     // the older one moves up at once and the cleared one is a small row below
     CHECK(list.items[0].row == 0 && list.items[0].card);
-    CHECK(list.items[1].row == 1 && !list.items[1].card && list.items[1].h == geo::kRowH);
+    CHECK(list.items[1].row == 1 && !list.items[1].card && list.items[1].h == geo::kBoxMost);
     r.wait(400);
     r.tap(100, 40);  // the rest of the older card opens it and clears it
     CHECK(r.out.count("\"t\":\"open\",\"id\":\"a1\"") == 1 && r.app.newestNeed() == -1);
@@ -792,19 +794,19 @@ TEST(every_project_is_listed_and_opens_with_a_tap) {
     r.go(Page::Ai);
     r.line(rows + "}");
     AiList list = r.app.aiList();
-    CHECK(list.count == 6 && list.height == 3 * geo::kRowH + 2 * geo::kQuietH);
+    CHECK(list.count == 6 && list.height == 3 * geo::kBoxMost);
     CHECK(list.items[0].row == 2 && list.items[1].row == 5 && list.items[2].row == 1);
-    CHECK(list.items[3].quiet && list.items[4].x == 160 && list.items[5].x == 0);
+    CHECK(list.items[3].quiet && list.items[4].x == 0 && list.items[5].x == geo::boxW(2));
     CHECK(r.app.newestNeed() == -1 && !r.m().alerting);  // waiting is not an alarm
-    const int y = 3 * geo::kRowH + geo::kQuietH / 2;
+    const int y = geo::kBoxMost * 5 / 2;
     r.tap(60, y);
-    CHECK(r.out.count("\"t\":\"open\",\"id\":\"i1\"") == 1);
+    CHECK(r.out.count("\"t\":\"open\",\"id\":\"i2\"") == 1);
     r.wait(400);
     r.tap(260, y);
-    CHECK(r.out.count("\"t\":\"open\",\"id\":\"i2\"") == 1);
+    CHECK(r.out.count("\"t\":\"open\",\"id\":\"i3\"") == 1);
     r.line(rows + ",\"lost\":\"Port 8765 is taken\"}");  // the strip moves all down
     CHECK(r.app.aiList().items[0].y == geo::kLostH);
-    CHECK(r.app.aiList().height == list.height + geo::kLostH);
+    CHECK(r.app.aiList().height <= kBodyH);
 }
 
 TEST(a_restarted_pc_app_leaves_no_old_state) {
@@ -938,9 +940,9 @@ TEST(a_press_stays_with_its_project_when_the_list_changes) {
         r.frames(100);
         r.go(Page::Ai);
         r.line(before);
-        r.finger(true, 150, 20, 60);
+        r.finger(true, 50, 20, 60);
         r.line(after);
-        r.finger(false, 150, 20, 160);
+        r.finger(false, 50, 20, 160);
         CHECK(r.out.count("\"id\":\"b\"") == 0);
         CHECK(r.out.count("\"id\":\"a\"") == (after == moved ? 1 : 0));
     }
@@ -969,18 +971,19 @@ TEST(a_touch_stamped_before_an_alert_does_not_answer_it) {
 
 TEST(answering_an_alert_leaves_the_list_within_its_length) {
     Rig r;
-    const char* rows = "{\"t\":\"ai\",\"n\":5,\"s\":[[\"a1\",\"A\",\"need\",1,\"Q\"],[\"b\",\"B\",\"work\",1],"
-                       "[\"c\",\"C\",\"work\",1],[\"d\",\"D\",\"work\",1],[\"e\",\"E\",\"work\",1]]}";
+    std::string rows = "{\"t\":\"ai\",\"n\":16,\"s\":[[\"a1\",\"A\",\"need\",1]";
+    for (int i = 1; i < kMaxRows; ++i) rows += ",[\"b" + std::to_string(i) + "\",\"B\",\"" + (i < 4 ? "need" : "work") + "\",1]";
+    rows += "]}";
     r.line(rows);
     r.frames(100);
     r.go(Page::Ai);
     r.line(rows);
-    r.drag(150, 180, 150, 60);
-    CHECK(r.m().scroll[int(Page::Ai)] > 40);
+    r.drag(150, 180, 150, 40);
+    CHECK(r.m().scroll[int(Page::Ai)] == 8 * geo::kBoxH - kBodyH);
     r.alert("a1");
     r.open();
     CHECK(r.m().scroll[int(Page::Ai)] == r.m().overflow[int(Page::Ai)]);
-    CHECK(r.m().overflow[int(Page::Ai)] == 5 * geo::kRowH - kBodyH);
+    CHECK(r.m().overflow[int(Page::Ai)] == 8 * geo::kBoxH - kBodyH);
 }
 
 TEST(a_list_that_shrinks_under_a_scrolling_finger_stays_in_reach) {
@@ -990,7 +993,7 @@ TEST(a_list_that_shrinks_under_a_scrolling_finger_stays_in_reach) {
     crowd(r);
     r.drag(150, 180, 150, 40);
     crowd(r);
-    CHECK(r.m().scroll[int(Page::Ai)] > 40);
+    CHECK(r.m().scroll[int(Page::Ai)] > 30);
     r.finger(true, 150, 100, 60);
     for (int y = 100; y >= 82; y -= 3) r.finger(true, 150, y, 10);
     r.line("{\"t\":\"ai\",\"n\":1,\"s\":[[\"a\",\"A\",\"work\",1]]}");
@@ -1070,6 +1073,50 @@ TEST(the_song_is_shown_until_the_pc_says_otherwise) {
     CHECK(!r.m().song[0] && !r.m().playing);
 }
 
+TEST(the_player_from_before_is_one_tap_away_and_only_when_there_is_one) {
+    Rig r;
+    const char* on = "{\"t\":\"media\",\"on\":true,\"title\":\"Video\",\"other\":\"TIDAL\"}";
+    r.line(on);
+    r.frames(100);
+    r.go(Page::Buttons);
+    const Rect& k = geo::kResume;
+    for (int corner = 0; corner < 4; ++corner) {
+        r.line(on);
+        r.tap(corner & 1 ? k.x + k.w - 2 : k.x + 1, corner & 2 ? k.y + k.h - 2 : k.y + 1);
+        CHECK(r.out.count("{\"t\":\"btn\",\"k\":\"resume\"}") == corner + 1);
+        r.wait(1200);
+    }
+    r.line("{\"t\":\"media\",\"on\":true,\"title\":\"Video\"}");
+    CHECK(!r.m().other[0]);
+    r.tap(k.x + 40, k.y + 20);
+    CHECK(r.out.count("\"resume\"") == 4);
+}
+
+TEST(up_to_fifteen_are_seen_at_once_and_each_is_large_enough) {
+    for (int needs : {0, 1, 2}) {
+        for (int n = needs + 1; n <= kMaxRows; ++n) {
+            Rig r;
+            std::string rows = "{\"t\":\"ai\",\"n\":" + std::to_string(n) + ",\"s\":[";
+            for (int i = 0; i < n; ++i)
+                rows += std::string(i ? "," : "") + "[\"p" + std::to_string(i) + "\",\"Name\",\"" +
+                        (i < needs ? "need" : i % 2 ? "work" : "idle") + "\",1]";
+            r.line(rows + "]}");
+            const AiList list = r.app.aiList();
+            CHECK(list.count == n);
+            CHECK((list.height <= kBodyH) == (needs + (n - needs + 2) / 3 <= 5));
+            for (int i = 0; i < n; ++i) {
+                const AiItem& a = list.items[i];
+                CHECK(a.w >= 40 && a.h >= 40 && a.x + a.w <= kScreenW && a.y + a.h <= list.height);
+                CHECK(a.card == (i < needs));
+                for (int j = 0; j < i; ++j) {
+                    const AiItem& b = list.items[j];
+                    CHECK(a.x >= b.x + b.w || b.x >= a.x + a.w || a.y >= b.y + b.h || b.y >= a.y + a.h);
+                }
+            }
+        }
+    }
+}
+
 TEST(nothing_to_press_is_smaller_than_a_finger_needs) {
     for (int i = 0; i < kPageKeys; ++i) {
         const Rect a = geo::keyRect(i);
@@ -1080,9 +1127,9 @@ TEST(nothing_to_press_is_smaller_than_a_finger_needs) {
         }
     }
     for (int i = 0; i < kPageKeys; ++i) CHECK(geo::homeRect(i).w >= 40 && geo::homeRect(i).h >= 40);
-    for (const Rect& r : {geo::kVolume, geo::kAlertGo, geo::kAlertLater, geo::kPanelLeft, geo::kPanelRight})
+    for (const Rect& r : {geo::kVolume, geo::kResume, geo::kAlertGo, geo::kAlertLater, geo::kPanelLeft, geo::kPanelRight})
         CHECK(r.w >= 40 && r.h >= 40);
-    CHECK(geo::kInfoH >= 40 && geo::kRowH >= 40 && geo::kQuietH >= 40 && geo::kClearAllH >= 40);
+    CHECK(geo::kInfoH >= 40 && geo::kBoxH >= 40 && geo::kClearAllH >= 40);
 }
 
 TEST(what_came_in_pixels_ends_clear) {
@@ -1142,7 +1189,7 @@ TEST(may_need_you_and_not_sure_are_told_apart_and_put_down_with_a_tap) {
     CHECK(list.items[0].row == 2 && list.items[1].row == 0 && list.items[2].row == 1);
     CHECK(!list.items[0].card && !r.m().alerting && r.app.newestNeed() < 0);
     r.go(Page::Ai);
-    r.tap(100, geo::kRowH / 2);
+    r.tap(50, geo::kBoxH / 2);
     CHECK(r.out.count("{\"t\":\"open\",\"id\":\"c\"}") == 1);
     CHECK(!std::strcmp(r.m().note.line, "Marked as seen"));
 }

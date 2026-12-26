@@ -1,7 +1,9 @@
 import threading
+from types import SimpleNamespace
 from typing import Any
 
 import media
+from players import Choice
 
 
 class Answer:
@@ -64,15 +66,25 @@ def test_the_watch_tells_only_changes_and_an_unreadable_player_is_nothing() -> N
 
 
 def test_a_song_without_details_still_plays() -> None:
-    class Info:
-        playback_status = 4
-
     class Quiet:
-        def get_playback_info(self) -> Info:
-            return Info()
-
         def try_get_media_properties_async(self) -> Answer:
             return Answer(OSError("between songs"))
 
-    assert media.now_on(Quiet) == media.Song(True)
-    assert media.now_on(lambda: None) == media.Song()
+    other = SimpleNamespace(source_app_user_model_id="com.squirrel.TIDAL.TIDAL")
+    assert media.now_on(lambda: Choice(Quiet(), True)) == media.Song(True)
+    assert media.now_on(lambda: Choice(Quiet(), True, other=other)) == media.Song(
+        True, other="TIDAL"
+    )
+    assert media.now_on(Choice) == media.Song()
+
+
+def test_going_back_is_only_done_when_the_player_plays(monkeypatch: Any) -> None:
+    def fails() -> bool:
+        raise OSError
+
+    assert media.go_back(lambda: True)
+    assert not media.go_back(lambda: False) and not media.go_back(fails)
+    monkeypatch.setattr(media, "_ANSWER_WITHIN", 0.05)
+    hang = threading.Event()
+    assert not media.go_back(lambda: hang.wait(5))
+    hang.set()

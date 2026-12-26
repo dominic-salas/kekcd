@@ -108,7 +108,7 @@ long within(JsonVariantConst v, long max) {
 }
 
 constexpr const char* kButtonKeys[kButtons] = {"mic",     "all",  "task", "play",   "snip",
-                                                "screens", "back", "skip", "hotkey"};
+                                                "screens", "back", "skip", "hotkey", "resume"};
 
 State stateOf(const char* s) {
     if (!s) return State::Idle;
@@ -154,6 +154,7 @@ bool parseLine(const char* line, size_t length, Message& out) {
         out.playing = doc["on"] == true;
         copyText(out.song, doc["title"].as<const char*>());
         copyText(out.artist, doc["artist"].as<const char*>());
+        copyText(out.other, doc["other"].as<const char*>());
     } else if (!strcmp(t, "ai")) {
         out.type = MsgType::Ai;
         JsonArrayConst list = doc["s"].as<JsonArrayConst>();
