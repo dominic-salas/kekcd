@@ -13,6 +13,8 @@ import pytest
 
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 
+from PySide6.QtCore import QLocale
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QLineEdit
 
 from config import ICONS, load
@@ -20,6 +22,7 @@ from settings import chrome, look
 from settings.pages import AiPage, BoardPage, GamingPage, PcPage
 from settings.service import Service
 from settings.store import Store
+from settings.widgets import Number
 from settings.window import Window
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -165,6 +168,25 @@ def test_an_ai_can_switch_between_watching_and_reporting(open_window: Open) -> N
     card._way(0)
     assert window.draft.values.ais[0].source.server == "http://127.0.0.1:11434"
     assert not window.status.text().startswith("Local model:"), window.status.text()
+
+
+@pytest.mark.parametrize("language", ["en_US", "de_DE", "fr_CA"])
+def test_a_fraction_is_the_same_in_every_language(open_window: Open, language: str) -> None:
+    usual = QLocale()
+    QLocale.setDefault(QLocale(language))
+    try:
+        window = open_window("[ai]\nsettle_seconds = 2.5\n")
+        fields = ais(window).findChildren(Number)
+        (seconds,) = [field for field in fields if field.accessibleName() == "Seconds"]
+        seconds.interpretText()  # as when the field is left again
+        assert window.draft.values.settle == 2.5 and not window.dirty
+        for typed in ("3.5", "3,5"):
+            seconds.selectAll()
+            QTest.keyClicks(seconds, typed)
+            assert window.draft.values.settle == 3.5
+            seconds.setValue(2.5)
+    finally:
+        QLocale.setDefault(usual)
 
 
 def test_undo_goes_back_to_the_file(app: QApplication, open_window: Open) -> None:

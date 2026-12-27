@@ -2,7 +2,7 @@
 
 from collections.abc import Callable, Sequence
 
-from PySide6.QtCore import QPointF, QRectF, QSize, Qt
+from PySide6.QtCore import QLocale, QPointF, QRectF, QSize, Qt
 from PySide6.QtGui import (
     QColor,
     QFocusEvent,
@@ -12,6 +12,7 @@ from PySide6.QtGui import (
     QPen,
     QPixmap,
     QResizeEvent,
+    QValidator,
     QWheelEvent,
 )
 from PySide6.QtWidgets import (
@@ -262,6 +263,8 @@ class Number(QDoubleSpinBox):
         decimals: int = 0,
     ) -> None:
         super().__init__()
+        # As in config.toml. With a comma from Windows, 2.5 would be read back as 25.
+        self.setLocale(QLocale.c())
         self.setDecimals(max(decimals, _decimals(value)))
         self.setRange(min(low, value), max(high, value))
         self.setValue(value)
@@ -275,6 +278,9 @@ class Number(QDoubleSpinBox):
             if self.decimals()
             else (f"{value:.0f}")
         )
+
+    def validate(self, text: str, position: int) -> tuple[QValidator.State, str, int]:
+        return super().validate(text.replace(",", "."), position)
 
     def wheelEvent(self, event: QWheelEvent) -> None:
         event.ignore()
