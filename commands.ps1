@@ -1,6 +1,7 @@
 <#
 Everything for setting up and running kekcd. In this folder:
 
+  .\kekcd settings       open the settings window
   .\kekcd setup          install what is needed and build the board's program
   .\kekcd flash [COM5]   put that program on the board
   .\kekcd start          run the PC program now; it starts again if it crashes
@@ -12,7 +13,7 @@ Everything for setting up and running kekcd. In this folder:
   .\kekcd report         report a bug on GitHub; shows what it fills in first
   .\kekcd idea           ask for something new on GitHub
   .\kekcd test           run the tests of both programs and draw every screen
-  .\kekcd remove         stop it and take its task out of Windows
+  .\kekcd remove         stop it and take its task and shortcut out of Windows
 #>
 param([string]$Command = 'help', [string]$Option = '', [string]$Board = 'E32R28T')
 
@@ -91,7 +92,9 @@ switch ($Command) {
         if (-not (Test-Path $config)) {
             Copy-Item (Join-Path $PSScriptRoot 'config.example.toml') $config
         }
-        Invoke-Step $pc 'uv' @('sync', '--frozen')
+        Invoke-Step $pc 'uv' @('sync', '--frozen', '--group', 'settings')
+        # An entry in the Start menu.
+        Invoke-Step $pc $pcPython @('settings', '--shortcut')
         if (-not (Test-Path $firmwarePython)) {
             Invoke-Step $firmware 'uv' @('venv', '--python', '3.13', '.venv')
         }
@@ -100,6 +103,13 @@ switch ($Command) {
         'Building the board program. The first time downloads about 2 GB and takes several minutes.'
         Invoke-Step $firmware $firmwarePython @('tools/pio.py', 'run', '-e', $Board)
         'Done. Plug the board in and run  .\kekcd flash'
+    }
+    'settings' {
+        if (-not (Test-Path (Join-Path $pc '.venv\Lib\site-packages\PySide6'))) {
+            throw 'Run  .\kekcd setup  first. It installs the settings window too.'
+        }
+        Start-Process (Join-Path $pc '.venv\Scripts\pythonw.exe') -WorkingDirectory $pc `
+            -ArgumentList ('"{0}"' -f (Join-Path $pc 'settings'))
     }
     'flash' {
         Assert-Setup
@@ -141,6 +151,8 @@ switch ($Command) {
     'remove' {
         Stop-Companion
         if (Get-Companion) { Unregister-ScheduledTask -TaskName $task -Confirm:$false }
+        $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'kekcd settings.lnk'
+        if (Test-Path $shortcut) { Remove-Item $shortcut }
     }
     'check' {
         Assert-Setup
@@ -172,5 +184,5 @@ switch ($Command) {
         Invoke-Step $firmware $firmwarePython @('tools/host.py', 'all')
         'The screens are in firmware\screenshots.'
     }
-    default { Get-Help $PSCommandPath | Out-Null; (Get-Content $PSCommandPath -TotalCount 16)[1..14] }
+    default { Get-Help $PSCommandPath | Out-Null; (Get-Content $PSCommandPath -TotalCount 17)[1..15] }
 }

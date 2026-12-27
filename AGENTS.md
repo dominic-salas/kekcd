@@ -6,7 +6,7 @@ A 2.8" ESP32 touch display on a desk, driven over USB by a small program on a Wi
 
 1. **Never put what an AI says on the board, in the log or in a file.** Flags only. The input refuses extra fields on purpose; keep it that way. The display is always on and others can see it, so advise against emails, messages and other private content too.
 2. The AI input and the server watcher listen on 127.0.0.1 only. The input refuses web pages; the watcher lets through only what the server behind it allows. Keep all of that.
-3. No secrets in the code. Personal settings go in `config.toml`, which git ignores; a new setting also goes in `config.example.toml` and `pc/config.py`.
+3. No secrets in the code. Personal settings go in `config.toml`, which git ignores; a new setting also goes in `config.example.toml`, `pc/config.py`, and `Values` in `pc/settings/store.py` with a control in `pages.py`.
 4. **Interrupt only when something is certain and needs the person.** An alert comes from an AI that reported `needs_you`, never from a guess about its text. Ready output shows in its row and nowhere else. A stop or a full disk gets a short banner. Every flag can be cleared with a tap, and only something new brings it back; an AI that still waits keeps a quiet "Waiting" row.
 5. **Stay harmless to anti-cheat.** No drivers, no hooks, no overlay, and no handle opened on a game: `game_ready.py` lists programs in one call and looks closer only at Python, and `foreground.py` asks only about Windows' own programs and those known by name. `psutil.Process(pid)` opens a program as soon as it is made, and `process_iter()` opens them all, so use `game_ready.snapshot()` and `image_path()`. Send keys only on a tap.
 6. The two programs meet only in the protocol. Change `PROTOCOL.md`, `pc/` and `firmware/` together, then flash the board and restart the PC program.
@@ -39,6 +39,11 @@ Windows: sound, load, disks, buttons ---------+
 | `game_ready.py` | The block right of the tabs: adds up what everything but the game uses, holds it against `[game]` in `config.toml`, and learns from verdicts |
 | `ollama.py` | Counts the models that a local Ollama has loaded |
 | `config.py` | Reads and checks `config.toml` |
+| `settings/` | The settings window, a program of its own (`.\kekcd settings`). `app.py` never loads it or Qt |
+| `settings/store.py` | Reads and writes `config.toml` for the window: only lines that changed, and comments stay |
+| `settings/window.py`, `pages.py`, `widgets.py` | The window, its four pages and their parts. `look.py` has colours and fonts |
+| `settings/chrome.py` | Makes the window's own bar its top edge, with drawn minimise, maximise and close buttons |
+| `settings/service.py`, `taskbar.py` | Restarts the PC program through `commands.ps1`; the taskbar button and Start menu entry |
 
 | Board file (`firmware/`) | What it does |
 |:--|:--|
@@ -55,6 +60,7 @@ Windows: sound, load, disks, buttons ---------+
 
 ```powershell
 .\kekcd setup      # once
+.\kekcd settings   # the settings window
 .\kekcd test       # both sets of tests, and a picture of every screen
 .\kekcd flash      # puts the program on the board; a running PC program is stopped and started again
 .\kekcd restart    # after a change in pc/ or config.toml
@@ -78,7 +84,7 @@ Single parts: in `pc`, `.venv\Scripts\python -m pytest tests\test_app.py`, `.ven
 
 **A new page.** Add it to `Page` and `kPages` in `model.h`, its key to `pageOf()` in `protocol.cpp`, a draw function and a tab name and icon in `ui.cpp`, and its height and taps in `app.cpp`. Five tabs of `kTabW` pixels leave 40 for the block, so make `kTabW` 48 for six, or replace a page. If it needs data, add a message in `PROTOCOL.md`, `protocol.cpp`, `app.cpp` and `pc/app.py`.
 
-**An icon.** Add a path on a 24 by 24 grid to `ICONS` in `tools/gen_assets.py`. For one the PC can name, also add it to `InfoIcon` and `kInfoIconKeys` in `model.h`, `infoIcon()` in `ui.cpp` and `ICONS` in `pc/config.py`, in the same order.
+**An icon.** Add a path on a 24 by 24 grid to `ICONS` in `tools/gen_assets.py`. For one the PC can name, also add it to `InfoIcon` and `kInfoIconKeys` in `model.h`, `infoIcon()` in `ui.cpp` and `ICONS` in `pc/config.py`, in the same order, and to `ICON_PATHS` in `pc/settings/look.py`.
 
 **Colours.** At the top of `firmware/lib/core/src/ui.h`. Red is kept for "needs you".
 
@@ -93,6 +99,7 @@ Version 0.5.0, December 2026. Everything in the README is built.
 - Both board programs, `E32R28T` and `CYD`, build.
 - Graphics memory and temperature were read from a real NVIDIA card.
 - Starting, stopping, sign-in on and off, and the restart after a crash ran on Windows 11 with a small program in place of `app.py`.
+- The settings window: every page in both colours was drawn and looked at, and its tests change and save a real `config.toml`. Windows reported no title bar of its own and the right places to drag, resize and maximise.
 - The gaming rule ran on a real Windows 11 PC with an NVIDIA card, and turned yellow while a build used the processor.
 
 **Not tested**
@@ -104,6 +111,7 @@ Version 0.5.0, December 2026. Everything in the README is built.
 - `.\kekcd flash` and the whole setup have not been run from a fresh download, and nothing has been tried on Windows 10.
 - The limits in `[game]` are estimates. Nobody has played a game against them yet; the verdicts are there to correct them.
 - The media buttons: whether something plays was read from Windows for real, and so was which player is heard, but no real player was paused, skipped or gone back to, and no real title was shown.
+- The settings window with a real mouse on a real desktop, and restarting the real PC program from it; the tests use a pretend one.
 - Opening a drive or Task Manager from the More page, and an AI that goes silent for two hours, outside the tests.
 - A second microphone for calls, and an administrator's window in front.
 - Games with Vanguard, Ricochet or other strict anti-cheat. The code gives them no reason to complain, but nobody has tried.

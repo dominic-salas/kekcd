@@ -2,7 +2,7 @@
 
 The board shows one flag for each AI: working, output ready, may need you, waiting, needs you or stopped. It never shows what an AI says, and there is no field to send it, because the display is always on and anyone can walk up to a desk.
 
-First give the AI a block in `config.toml`, with an `id` and the `name` you want to see. Then pick the way that fits.
+First add the AI in the settings window (`.\kekcd settings`), or give it a block in `config.toml`, with an `id` and the `name` you want to see. Then pick the way that fits.
 
 | You use | Way in | What you change |
 |:--|:--|:--|

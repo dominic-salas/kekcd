@@ -34,6 +34,11 @@ dev = [
     "pytest>=9.2.0",
     "ruff>=0.17.8",
 ]
+# Only for the settings window. The PC program never loads these.
+settings = [
+    "pyside6-essentials>=6.12.1",
+    "tomlkit>=0.15.3",
+]
 
 [tool.ruff]
 line-length = 100
