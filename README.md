@@ -38,7 +38,7 @@ Everything stays on your PC. There is no account, no cloud and no Wi-Fi on the b
    winget install Git.Git
    ```
 
-2. Get this repository into a short path without spaces, such as `C:\kekcd`, using the green **Code** button's address:
+2. Get this repository into a short path without spaces, such as `C:\kekcd` (24 characters at most), using the green **Code** button's address:
 
    ```powershell
    git clone https://github.com/dominic-salas/kekcd C:\kekcd
@@ -67,21 +67,31 @@ Everything stays on your PC. There is no account, no cloud and no Wi-Fi on the b
 
    It does not start when you sign in, unless you want that: `.\kekcd autostart on`, and `.\kekcd autostart off` to end it.
 
+6. Choose what it shows. **kekcd settings** is in the Start menu, or run:
+
+   ```powershell
+   .\kekcd settings
+   ```
+
 The board fills in within a few seconds.
+
+![The settings window](docs/images/settings.png)
 
 This version is new: its tests pass and it builds, but it has not been run on a board yet. [AGENTS.md](AGENTS.md) lists what to check first.
 
 **Touch lands beside your finger?** Hold the BOOT button for 2 seconds and tap the four crosses. **Colours look wrong?** Tap BOOT on that same screen until they look right.
 
-**Picture upside down on your stand?** Set `flip = true` in `config.toml`, then `.\kekcd restart`.
+**Picture upside down on your stand?** Switch on "USB plug on the left" in the settings, on the Board page.
 
 **Update later:** `git pull`, then `.\kekcd setup`, `.\kekcd flash` and `.\kekcd restart`. The board and the PC program belong together, so update both. If you installed this as Desk deck, your folder and settings stay as they are, and `.\deck` still works.
 
 ## Connect your AIs
 
-Open `config.toml`, which setup made for you. It has Ollama switched on already: point your chat program at `http://127.0.0.1:11435` in place of port `11434`, and the board shows when it is working and when the output is ready.
+Ollama is switched on already: point your chat program at `http://127.0.0.1:11435` in place of port `11434`, and the board shows when it is working and when the output is ready.
 
-For LM Studio, llama.cpp, Claude Code or your own scripts, see [docs/AI.md](docs/AI.md). After a change:
+For LM Studio, llama.cpp, Claude Code or your own scripts, add the AI on the first page of the settings window. [docs/AI.md](docs/AI.md) has the other half: what to change in the program itself.
+
+The settings are kept in `config.toml`. You can edit that file by hand as well, and the window keeps your comments in it. After a change by hand:
 
 ```powershell
 .\kekcd check
@@ -90,7 +100,7 @@ For LM Studio, llama.cpp, Claude Code or your own scripts, see [docs/AI.md](docs
 
 ## Keep private things off it
 
-The display is always on, and anyone who walks past your desk can read it. That is why it shows flags and never what an AI says. The song line can show the title of a video in your browser too; `song = false` in `config.toml` hides it. If you add your own pages, leave out emails, messages, calendar details and AI text, and pick AI names that you do not mind others seeing.
+The display is always on, and anyone who walks past your desk can read it. That is why it shows flags and never what an AI says. The song line can show the title of a video in your browser too; you can hide it on the Board page of the settings. If you add your own pages, leave out emails, messages, calendar details and AI text, and pick AI names that you do not mind others seeing.
 
 ## Games with strict anti-cheat
 
@@ -114,7 +124,8 @@ The code is meant to be changed. [AGENTS.md](AGENTS.md) tells a coding assistant
 | `flash` finds no port | Another cable, because some only charge. Then the [CH340 driver](https://www.wch-ic.com/downloads/CH341SER_EXE.html) |
 | Temp shows `--` | Windows gives CPU temperature to no ordinary program. If you already run [MSI Afterburner](https://www.msi.com/Landing/afterburner), it is read from there. Read [Games with strict anti-cheat](#games-with-strict-anti-cheat) before you install it for this |
 | GPU shows `--`, or the block stays grey | Tap the block to read why. The graphics card is read on NVIDIA only |
-| The AI page is empty | `.\kekcd check` names what it found in `config.toml` |
+| The AI page is empty | Add an AI in the settings window |
+| The settings window does not open | Run `.\kekcd setup` once more; it installs the window too |
 | An AI never changes | Your program still uses the server's own port, not the `listen` port |
 
 ## Report a bug or ask for something
@@ -132,6 +143,6 @@ Run `.\kekcd remove`, then delete the folder.
 
 The code is under the [MIT licence](LICENSE): use it, change it and share it, as long as the notice stays with it.
 
-The fonts Sofia Sans and Sofia Sans Condensed are under the SIL Open Font License 1.1, included in [`firmware/tools/fonts`](firmware/tools/fonts). The icons were drawn for this project. Libraries are downloaded during setup and keep their own licences. Product names belong to their owners.
+The fonts Sofia Sans and Sofia Sans Condensed are under the SIL Open Font License 1.1, included in [`firmware/tools/fonts`](firmware/tools/fonts). The icons were drawn for this project. Libraries, such as Qt for the settings window (LGPL), are downloaded during setup and keep their own licences. Product names belong to their owners.
 
 If this is useful to you, you can support my work on [Ko-fi](https://ko-fi.com/dvsalas) or [Patreon](https://www.patreon.com/dvsalas).

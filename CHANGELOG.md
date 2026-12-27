@@ -1,5 +1,14 @@
 # Changelog
 
+## Not released yet
+
+Run `.\kekcd setup` and `.\kekcd restart`. The board's program did not change.
+
+- A settings window, "kekcd settings" in the Start menu or `.\kekcd settings`. It changes everything that `config.toml` holds: your AIs, the shortcut button, the song line, which way up the picture is, the drives, your heavy programs and the limits for gaming. It also switches starting at sign-in.
+- Your `config.toml` still works as it is, and can still be edited by hand. The window changes only the lines that differ and keeps your comments. The file as it was before goes to `data\config.before.toml`.
+- The window is a program of its own, so nothing of it runs while it is closed.
+- Setup says so at once when the folder's path is too long for the board's tools. Before, it failed after the download with a message that did not help.
+
 ## 0.5.0 (2026-12-26)
 
 Update both sides: `.\kekcd setup`, `.\kekcd flash`, then `.\kekcd restart`. From 0.4.0 or older, type `.\deck` for the first of these. This version has not been run on a real board yet either.

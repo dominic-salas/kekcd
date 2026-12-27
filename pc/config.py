@@ -159,7 +159,7 @@ def _source(entry: dict[str, Any]) -> Source:
     icon = entry.get("icon", "ai")
     if icon not in ICONS:
         raise ConfigError(f"{where}: icon is one of {', '.join(ICONS)}")
-    url, server = entry.get("url", ""), entry.get("server", "")
+    url, server = entry.get("url") or "", entry.get("server") or ""
     if url:
         _web(url, ("http", "https"), f"{where}: url")
     if bool(server) != ("listen" in entry):
