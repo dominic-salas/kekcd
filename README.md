@@ -1,3 +1,5 @@
+<img src="docs/images/logo.svg" width="96" alt="kekcd logo">
+
 # kekcd
 
 A small touch display for your desk that shows what your AIs and your PC are doing. It runs on a cheap 2.8" ESP32 board, plugged into a Windows PC by USB.
