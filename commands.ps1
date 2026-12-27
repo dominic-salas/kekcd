@@ -32,6 +32,14 @@ function Invoke-Step([string]$Folder, [string]$Program, [string[]]$Arguments) {
     if ($LASTEXITCODE) { throw "That did not work: $Program $Arguments" }
 }
 
+# Windows allows 259 characters in a path, and the longest name in the board's tools needs 235.
+function Assert-ShortPath {
+    $built = Join-Path $firmware '.pio\build\*\firmware.bin'
+    if ($PSScriptRoot.Length -gt 24 -and -not (Test-Path $built)) {
+        throw "The path of this folder is too long for the board's tools. Move it to C:\kekcd and try again."
+    }
+}
+
 function Assert-Setup {
     if (-not ((Test-Path $pcPython) -and (Test-Path $firmwarePython))) {
         throw 'Run  .\kekcd setup  first.'
@@ -88,6 +96,7 @@ switch ($Command) {
         if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
             throw "uv is missing. Run  winget install astral-sh.uv  then open a new terminal and try again."
         }
+        Assert-ShortPath
         $config = Join-Path $PSScriptRoot 'config.toml'
         if (-not (Test-Path $config)) {
             Copy-Item (Join-Path $PSScriptRoot 'config.example.toml') $config

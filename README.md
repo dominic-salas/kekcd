@@ -38,7 +38,7 @@ Everything stays on your PC. There is no account, no cloud and no Wi-Fi on the b
    winget install Git.Git
    ```
 
-2. Get this repository into a short path without spaces, such as `C:\kekcd`, using the green **Code** button's address:
+2. Get this repository into a short path without spaces, such as `C:\kekcd` (24 characters at most), using the green **Code** button's address:
 
    ```powershell
    git clone https://github.com/dominic-salas/kekcd C:\kekcd
