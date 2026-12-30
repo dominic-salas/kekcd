@@ -77,7 +77,7 @@ The board fills in within a few seconds.
 
 ![The settings window](docs/images/settings.png)
 
-This version is new: its tests pass and it builds, but it has not been run on a board yet. [AGENTS.md](AGENTS.md) lists what to check first.
+This version is new: its tests pass and it builds, but it has not been run on a board yet.
 
 **Touch lands beside your finger?** Hold the BOOT button for 2 seconds and tap the four crosses. **Colours look wrong?** Tap BOOT on that same screen until they look right.
 
@@ -112,7 +112,7 @@ None of this has been tested with those games, and no one but the game's maker c
 
 ## Make it yours
 
-The code is meant to be changed. [AGENTS.md](AGENTS.md) tells a coding assistant how the parts fit, what has been tested and what has not, and where to add a page, a button or an AI. Open the folder in your assistant and ask for what you want.
+The code is meant to be changed.
 
 `.\kekcd test` runs all tests and draws every screen into `firmware\screenshots`, so you can see a change before you flash it.
 
